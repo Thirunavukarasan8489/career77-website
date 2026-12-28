@@ -36,7 +36,7 @@ jobs:
         run: "! grep -rEil 'sk-ant|mongodb\\+srv|BEGIN PRIVATE|CASHFREE_SECRET|JWT_ACCESS_SECRET' .next/static"
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with: { name: screens, path: test-results, if-no-files-found: ignore }
 
