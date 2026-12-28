@@ -1,26 +1,247 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/* Petrol + Saffron. Spec section 6.1, plus the extra tones the artboards use. */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface: #f5f9f8;
+  --muted: #e3eeed;
+  --card: #ffffff;
+  --text: #132426;
+  --text-soft: #2b3f41;
+  --text-var: #475c5e;
+  --primary: #0f5257;
+  --primary-hover: #0b3f43;
+  --on-primary: #ffffff;
+  --accent: #96580a;
+  --on-accent: #ffffff;
+  --accent-soft: #f2b455;
+  --outline: #cddddc;
+  --error: #b0122b;
+  --on-error: #ffffff;
+  --success: #1f6b1f;
+
+  /* Petrol panels (feature tiles, hero cards) */
+  --panel: #0f5257;
+  --panel-deep: #0b3f43;
+  --panel-line: #1b6e73;
+  --on-panel: #ffffff;
+  --on-panel-var: #cdebe8;
+  /* Ink panels and ink buttons */
+  --ink: #132426;
+  --ink-raised: #1d3335;
+  --ink-line: #2f4547;
+  --on-ink: #ffffff;
+  --on-ink-var: #cddddc;
+  --btn-ink: #132426;
+  --btn-ink-hover: #1d3335;
+  --on-btn-ink: #ffffff;
+  /* Light button on a dark or petrol panel */
+  --paper: #f5f9f8;
+  --on-paper: #132426;
+  /* Selected chips and low skill bars */
+  --teal: #6fc9c4;
+  --teal-soft: #cdebe8;
+  --on-teal: #132426;
+  --bar-strong: #0b3f43;
+  --bar-good: #0f5257;
+  --bar-low: #6fc9c4;
+
+  --shadow-card: 0 1px 2px rgb(19 36 38 / 0.08), 0 10px 28px rgb(19 36 38 / 0.07);
+  --shadow-lift: 0 2px 4px rgb(15 82 87 / 0.12), 0 24px 56px rgb(15 82 87 / 0.18);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --surface: #0e1718;
+  --muted: #1d2d2f;
+  --card: #152223;
+  --text: #e3efee;
+  --text-soft: #cbdad9;
+  --text-var: #a3b9b9;
+  --primary: #6fc9c4;
+  --primary-hover: #8fd6d2;
+  --on-primary: #0b2526;
+  --accent: #f2b455;
+  --on-accent: #2a1a03;
+  --accent-soft: rgb(242 180 85 / 0.6);
+  --outline: #30474a;
+  --error: #ff9da6;
+  --on-error: #2b060b;
+  --success: #a6db7a;
+
+  --panel: #0f4a4e;
+  --panel-deep: #0a3437;
+  --panel-line: #2b7a7f;
+  --on-panel: #ffffff;
+  --on-panel-var: #cdebe8;
+  --ink: #1d2d2f;
+  --ink-raised: #2a3f41;
+  --ink-line: #466164;
+  --on-ink: #f1f8f7;
+  --on-ink-var: #b9cccb;
+  --btn-ink: #e3efee;
+  --btn-ink-hover: #ffffff;
+  --on-btn-ink: #132426;
+  --bar-strong: #a6e3df;
+  --bar-good: #6fc9c4;
+  --bar-low: #f2b455;
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.35), 0 10px 28px rgb(0 0 0 / 0.25);
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.4), 0 24px 56px rgb(0 0 0 / 0.4);
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-card: var(--card);
+  --color-text: var(--text);
+  --color-text-soft: var(--text-soft);
+  --color-text-var: var(--text-var);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-on-primary: var(--on-primary);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-outline: var(--outline);
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-success: var(--success);
+  --color-panel: var(--panel);
+  --color-panel-deep: var(--panel-deep);
+  --color-panel-line: var(--panel-line);
+  --color-on-panel: var(--on-panel);
+  --color-on-panel-var: var(--on-panel-var);
+  --color-ink: var(--ink);
+  --color-ink-raised: var(--ink-raised);
+  --color-ink-line: var(--ink-line);
+  --color-on-ink: var(--on-ink);
+  --color-on-ink-var: var(--on-ink-var);
+  --color-btn-ink: var(--btn-ink);
+  --color-btn-ink-hover: var(--btn-ink-hover);
+  --color-on-btn-ink: var(--on-btn-ink);
+  --color-paper: var(--paper);
+  --color-on-paper: var(--on-paper);
+  --color-teal: var(--teal);
+  --color-teal-soft: var(--teal-soft);
+  --color-on-teal: var(--on-teal);
+  --color-bar-strong: var(--bar-strong);
+  --color-bar-good: var(--bar-good);
+  --color-bar-low: var(--bar-low);
+
+  --shadow-card: var(--shadow-card);
+  --shadow-lift: var(--shadow-lift);
+
+  --font-heading: var(--font-source-sans), "Source Sans 3", sans-serif;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --radius-card: 24px;
+  --radius-panel: 28px;
+  --radius-hero: 32px;
+  --radius-chip: 999px;
+  --radius-input: 18px;
+
+  --breakpoint-sm: 700px;
+  --breakpoint-md: 760px;
+  --breakpoint-lg: 980px;
+  --breakpoint-xl: 1100px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    scroll-padding-top: 104px;
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    min-height: 100dvh;
+    line-height: 1.5;
+    overflow-x: clip;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--teal);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--text);
+  }
+  ::selection {
+    background: var(--teal);
+    color: var(--on-teal);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@utility display {
+  font-family: var(--font-heading);
+  font-weight: 800;
+  letter-spacing: -0.045em;
+}
+@utility title {
+  font-family: var(--font-heading);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+@utility eyebrow {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+@utility highlight {
+  color: var(--primary);
+  padding-inline: 0.08em;
+  box-shadow: inset 0 -0.2em 0 var(--accent-soft);
+}
+@utility wrap-site {
+  width: 100%;
+  max-width: 1248px;
+  margin-inline: auto;
+  padding-inline: 24px;
+}
+@utility wrap-portal {
+  width: 100%;
+  max-width: 1376px;
+  margin-inline: auto;
+  padding-inline: 16px;
+  @media (width >= 1100px) {
+    padding-inline: 24px;
+  }
+}
+
+@keyframes orb-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.06);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+@utility animate-orb {
+  animation: orb-pulse 2.4s ease-in-out infinite;
+}
+@utility animate-sheet {
+  animation: sheet-up 0.2s ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

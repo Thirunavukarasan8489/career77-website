@@ -1,0 +1,10 @@
+[
+  { "id": "find-jobs", "topic": "Product", "q": "Does Career77 find me jobs?", "a": "No. It is a practice coach for interviews, resumes and skills. No job listings, applications or recruiters." },
+  { "id": "how-real", "topic": "Product", "q": "How real are the mock interviews?", "a": "You get six timed rounds, from introduction to final. Questions come from your resume and target role, and follow-ups come from what you actually said." },
+  { "id": "resume-facts", "topic": "Product", "q": "Will the AI add things to my resume?", "a": "No. It rewrites what is already there and asks you when a detail is missing. You accept, edit or reject every suggestion." },
+  { "id": "scores", "topic": "Product", "q": "What do the scores mean?", "a": "They show where to practise next. They are learning indicators, not predictions of whether you will be hired." },
+  { "id": "credits", "topic": "Credits", "q": "What are AI credits?", "a": "Credits pay for AI work such as a resume analysis or a mock interview. Each plan includes a monthly amount, and you see the cost before you start." },
+  { "id": "failed-session", "topic": "Credits", "q": "What if a session fails midway?", "a": "Credits are held when you start and only used once your result is ready. If we cannot produce it because something failed on our side, they return to your balance automatically." },
+  { "id": "voice-recorded", "topic": "Privacy", "q": "Is my voice recorded?", "a": "Not unless you turn it on. Recording needs its own consent and is off by default." },
+  { "id": "delete-data", "topic": "Privacy", "q": "Can I delete my data?", "a": "Yes. Settings lets you download your data or delete your account, which removes your resumes, interviews and reports. Payment records are kept where the law requires it." }
+]

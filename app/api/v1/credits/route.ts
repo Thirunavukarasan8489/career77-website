@@ -1,0 +1,9 @@
+import { z } from "zod";
+import { getBalance, listLedger } from "@/server/credits/service";
+import { route } from "@/server/shared/route";
+
+export const GET = route({ auth: "required" }, async ({ req, session }) => {
+  const page = z.coerce.number().int().min(1).max(500).catch(1).parse(req.nextUrl.searchParams.get("page") ?? 1);
+  const [balance, ledger] = await Promise.all([getBalance(session.userId), listLedger(session.userId, page)]);
+  return { balance, page, ...ledger };
+});

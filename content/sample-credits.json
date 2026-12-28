@@ -1,0 +1,5 @@
+{
+  "$comment": "Sample numbers from the design, used only outside production so the portal can be tried before real values are decided.",
+  "monthlyCredits": { "free": 60, "plus": 120, "pro": 300 },
+  "costs": { "resume_analysis": 5, "interview_text": 15, "interview_voice": 20, "skill_gap": 3, "role_suggestions": 3 }
+}

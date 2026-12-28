@@ -1,0 +1,93 @@
+import { describe, expect, it } from "vitest";
+import { CreditLedger } from "@/db/models/creditLedger";
+import { Payment } from "@/db/models/payment";
+import { Subscription } from "@/db/models/subscription";
+import { WebhookEvent } from "@/db/models/webhookEvent";
+import { clearBalanceCache, getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/server/credits/service";
+import { handleWebhook } from "@/server/payment/service";
+import { getSubscription, renewDue, startFreePlan } from "@/server/subscription/service";
+import { code, makeUser, withDatabase } from "./helpers";
+
+withDatabase();
+const give = (userId: string, amount: number) => grant({ userId, type: "purchase", amount, reason: "test", sourceKey: `t:${userId}:${amount}` });
+
+describe("credits", () => {
+  it("never lets parallel requests spend the same credits twice", async () => {
+    const { id } = await makeUser();
+    await give(id, 50);
+    const results = await Promise.all(Array.from({ length: 8 }, (_, i) => code(reserve({ userId: id, amount: 20, reason: "x", key: `k${i}` }))));
+    expect(results.filter((r) => r === "OK")).toHaveLength(2);
+    expect(results.filter((r) => r === "INSUFFICIENT_CREDITS")).toHaveLength(6);
+    expect(await getBalance(id)).toBe(10);
+  });
+  it("charges once for a repeated key, even at the same moment", async () => {
+    const { id } = await makeUser();
+    await give(id, 50);
+    const made = await Promise.all(Array.from({ length: 4 }, () => reserve({ userId: id, amount: 20, reason: "x", key: "same" })));
+    expect(new Set(made.map((m) => m.reservationId)).size).toBe(1);
+    expect(await getBalance(id)).toBe(30);
+  });
+  it("gives credits back once, and never after they are settled", async () => {
+    const { id } = await makeUser();
+    await give(id, 50);
+    const a = await reserve({ userId: id, amount: 20, reason: "x", key: "a" });
+    expect(await reverse(a.reservationId, "failed")).toBe(true);
+    expect(await reverse(a.reservationId, "failed")).toBe(false);
+    expect(await getBalance(id)).toBe(50);
+    const b = await reserve({ userId: id, amount: 20, reason: "x", key: "b" });
+    await settle(b.reservationId);
+    expect(await reverse(b.reservationId, "late")).toBe(false);
+    expect(await getBalance(id)).toBe(30);
+  });
+  it("returns holds that ran out of time", async () => {
+    const { id } = await makeUser();
+    await give(id, 50);
+    await reserve({ userId: id, amount: 20, reason: "x", key: "slow", holdMin: 30 });
+    await reverseExpired(new Date(Date.now() + 29 * 60_000));
+    expect(await getBalance(id)).toBe(30);
+    await reverseExpired(new Date(Date.now() + 31 * 60_000));
+    expect(await getBalance(id)).toBe(50);
+  });
+});
+
+describe("payments", () => {
+  const event = (orderId: string, amount: number, status = "SUCCESS") => ({ type: "PAYMENT_WEBHOOK", data: { order: { order_id: orderId }, payment: { cf_payment_id: "1", payment_status: status, payment_amount: amount, payment_currency: "INR" } } });
+  async function order(userId: string, orderId: string) {
+    await Payment.create({ userId, orderId, planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 49900, credits: 120 });
+  }
+
+  it("grants a plan once, however often the webhook arrives", async () => {
+    const { id } = await makeUser();
+    await order(id, "o1");
+    await Promise.all([handleWebhook("e1", event("o1", 499)), handleWebhook("e1", event("o1", 499)), handleWebhook("e2", event("o1", 499))]);
+    expect(await handleWebhook("e1", event("o1", 499))).toBe(false);
+    await clearBalanceCache(id);
+    expect(await getBalance(id)).toBe(120);
+    expect((await getSubscription(id)).plan.code).toBe("plus");
+    expect(await CreditLedger.countDocuments({ userId: id })).toBe(1);
+    expect(await WebhookEvent.countDocuments({ orderId: "o1" })).toBe(2);
+  });
+  it("grants nothing for a wrong amount or a failed payment", async () => {
+    const { id } = await makeUser();
+    await order(id, "o2");
+    await handleWebhook("e3", event("o2", 1));
+    await handleWebhook("e4", event("o2", 499, "FAILED"));
+    expect(await getBalance(id)).toBe(0);
+    expect((await Payment.findOne({ orderId: "o2" }).lean())?.status).toBe("pending");
+  });
+});
+
+describe("monthly renewal", () => {
+  it("adds the free credits once per month and ends an unpaid plan", async () => {
+    const { id } = await makeUser();
+    await startFreePlan(id);
+    await startFreePlan(id);
+    expect(await getBalance(id)).toBe(60);
+    const later = new Date(Date.now() + 40 * 24 * 3600_000);
+    await Subscription.updateOne({ userId: id }, { $set: { planCode: "plus" } });
+    expect(await renewDue(later)).toBeGreaterThanOrEqual(1); // people from the tests above are due too
+    expect(await renewDue(later)).toBe(0);
+    expect(await getBalance(id)).toBe(120);
+    expect((await getSubscription(id)).plan.code).toBe("free");
+  });
+});

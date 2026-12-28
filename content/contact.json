@@ -1,0 +1,6 @@
+{
+  "$comment": "Sample contact details from the design. Confirm the support address, reply time and grievance officer before launch.",
+  "supportEmail": "support@career77.in",
+  "replyHours": null,
+  "grievanceOfficer": { "name": "Priya", "email": "priya.k@email.com" }
+}

@@ -1,0 +1,23 @@
+import type { Metadata } from "next";
+import { NotificationList } from "@/components/portal/notification-list";
+import { PageHead } from "@/components/portal/page-head";
+import { EmptyState } from "@/components/ui/bits";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { requirePage } from "@/server/auth/session";
+import { markNotificationsRead } from "@/server/notification/actions";
+import { listNotifications } from "@/server/notification/service";
+
+export const metadata: Metadata = { title: "Notifications" };
+
+export default async function NotificationsPage() {
+  const { userId } = await requirePage();
+  const items = await listNotifications(userId);
+  const unread = items.some((n) => !n.read);
+  return (
+    <>
+      <PageHead title="Notifications" action={unread && <form action={markNotificationsRead}><Button type="submit" variant="outline">Mark all as read</Button></form>} />
+      {items.length ? <Card className="rounded-hero px-7 pb-3 pt-5 [&_li:first-child]:border-0"><NotificationList items={items} /></Card> : <EmptyState title="Nothing here yet">We’ll tell you when a report or resume review is ready.</EmptyState>}
+    </>
+  );
+}

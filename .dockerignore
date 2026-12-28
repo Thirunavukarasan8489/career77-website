@@ -1,0 +1,12 @@
+.git
+.next
+.data
+.env*
+node_modules
+dist
+docs
+coverage
+tests
+*.log
+*.pem
+*.key

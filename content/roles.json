@@ -1,0 +1,10 @@
+[
+  { "slug": "frontend-developer", "name": "Frontend Developer", "chip": "Frontend developer", "skills": ["React", "JavaScript", "REST APIs", "Performance", "Testing", "Accessibility"] },
+  { "slug": "data-analyst", "name": "Data Analyst", "chip": "Data analyst", "skills": ["SQL", "Excel", "Data visualisation", "Statistics", "Python", "Storytelling with data"] },
+  { "slug": "product-manager", "name": "Product Manager", "chip": "Product manager", "skills": ["Prioritisation", "User research", "Metrics", "Roadmapping", "Stakeholder communication", "Trade-offs"] },
+  { "slug": "ui-ux-designer", "name": "UI/UX Designer", "chip": "UI/UX designer", "skills": ["User research", "Wireframing", "Visual design", "Prototyping", "Usability testing", "Accessibility"] },
+  { "slug": "business-analyst", "name": "Business Analyst", "chip": "Business analyst", "skills": ["Requirements gathering", "Process mapping", "SQL", "Documentation", "Stakeholder communication", "Data analysis"] },
+  { "slug": "devops-engineer", "name": "DevOps Engineer", "chip": "DevOps engineer", "skills": ["Linux", "CI/CD", "Docker", "Cloud platforms", "Monitoring", "Incident response"] },
+  { "slug": "sales-executive", "name": "Sales Executive", "chip": "Sales executive", "skills": ["Prospecting", "Discovery questions", "Objection handling", "Negotiation", "CRM", "Closing"] },
+  { "slug": "fresher-hr", "name": "Freshers · HR round", "chip": "Freshers · HR round", "skills": ["Self-introduction", "Project explanation", "Teamwork examples", "Strengths and weaknesses", "Motivation", "Clear communication"] }
+]

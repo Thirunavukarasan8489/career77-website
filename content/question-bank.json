@@ -1,0 +1,18 @@
+{
+  "introduction": ["Tell me about yourself, and what you are looking for next.", "How would you describe your work so far in about a minute?"],
+  "resume": ["Pick one project from your resume. What problem did it solve, and what was your part?", "Which piece of work on your resume taught you the most, and why?"],
+  "technical": {
+    "Frontend Developer": ["How would you stop one slow API from freezing the whole dashboard?", "A list of a thousand items scrolls badly. How do you find the cause and fix it?"],
+    "Data Analyst": ["Two reports show different sales totals for the same month. How do you find out which is right?", "How would you explain a drop in weekly users to someone who doesn't read charts?"],
+    "Product Manager": ["Sign-ups are up but active users are flat. What do you look at first?", "How would you decide what to leave out of a first release?"],
+    "UI/UX Designer": ["Users miss the main button on a page. How would you find out why?", "How do you design a form that people can finish on a phone with one hand?"],
+    "Business Analyst": ["Two teams give you conflicting requirements. What do you do next?", "How do you check that a requirement is clear enough to build?"],
+    "DevOps Engineer": ["A deployment has just doubled the error rate. Walk me through your first ten minutes.", "How would you design a release process that is easy to roll back?"],
+    "Sales Executive": ["A customer says your product is too expensive. What do you ask next?", "How do you prepare for a first call with a new prospect?"],
+    "default": ["Describe a tool or method you know well. When would you not use it?", "Walk me through how you would check your own work before handing it over."]
+  },
+  "problem": ["You have half the time you need for a task everyone is waiting on. How do you decide what to do first?", "Tell me about a problem you solved where the first idea didn't work."],
+  "behavioural": ["Tell me about a time you disagreed with someone at work or college. What happened?", "Describe a mistake you made and what you changed afterwards."],
+  "final": ["Why this role, and what would you want to learn in your first three months?", "Is there anything important about you that we haven't talked about?"],
+  "follow_up": ["Can you walk me through that with one specific example?", "What was your own part in that, step by step?", "Why did you choose that approach over another one?"]
+}

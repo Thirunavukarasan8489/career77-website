@@ -1,0 +1,6 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Development-only defaults that production refuses to use"
+regexes = ['''development-only-[a-z-]+''']

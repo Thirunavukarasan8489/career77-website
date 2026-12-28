@@ -1,0 +1,24 @@
+# Local services. Start with `docker compose up -d`, then set in .env.local:
+#   MONGODB_URI=mongodb://127.0.0.1:27018/career77?replicaSet=rs0
+#   REDIS_URL=redis://127.0.0.1:6379
+#   S3_ENDPOINT=http://127.0.0.1:4566   S3_RESUME_BUCKET=career77-dev-resumes
+services:
+  mongo:
+    image: mongo:8
+    command: ["--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports: ["127.0.0.1:27018:27018"]
+    volumes: ["mongo:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "try { rs.status().ok } catch { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: '127.0.0.1:27018' }] }).ok }"]
+      interval: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--maxmemory-policy", "noeviction"]
+    ports: ["127.0.0.1:6379:6379"]
+  localstack:
+    image: localstack/localstack:4
+    environment: { SERVICES: s3, DEFAULT_REGION: ap-south-1 }
+    ports: ["127.0.0.1:4566:4566"]
+volumes:
+  mongo:

@@ -1,0 +1,49 @@
+import "server-only";
+import type { UserDoc } from "@/db/models/user";
+import { getBalance } from "@/server/credits/service";
+import { listReports } from "@/server/interview/reports";
+import { voiceAvailable } from "@/server/interview/service";
+import { PLANS } from "@/server/interview/engine";
+import { listNotifications } from "@/server/notification/service";
+import { listVersions } from "@/server/resume/service";
+import { getRoadmap } from "@/server/roadmap/service";
+import { getSkillProgress } from "@/server/skills/service";
+import { findCost } from "@/server/subscription/plans";
+import { getSubscription } from "@/server/subscription/service";
+import { LEVELS } from "./schemas";
+
+const ORDINALS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
+
+export async function getDashboard(user: UserDoc) {
+  const userId = String(user._id);
+  const role = user.targetRole ?? "";
+  const voiceOpen = voiceAvailable();
+  const [credits, sub, versions, reports, skills, roadmap, notifications, cost] = await Promise.all([
+    getBalance(userId), getSubscription(userId), listVersions(userId), listReports(userId), getSkillProgress(userId, role || undefined),
+    getRoadmap(userId), listNotifications(userId, 3), findCost(voiceOpen ? "interview_voice" : "interview_text"),
+  ]);
+  const ready = versions.filter((v) => v.status === "ready");
+  const latest = ready[0];
+  const oldest = ready[ready.length - 1];
+  const done = reports.filter((r) => r.role === role && r.type === "full").length;
+  const nth = ORDINALS[done];
+
+  return {
+    headline: done === 0 ? `Ready for your first ${role} interview?` : nth ? `Ready for round ${nth} of ${role}?` : `Ready for another round of ${role}?`,
+    facts: [
+      latest ? `Resume v${latest.number}` : "No resume yet",
+      LEVELS.find((l) => l.value === user.level)?.label ?? "Fresher",
+      `${PLANS.full.durationMin} min · ${PLANS.full.rounds.length} rounds`,
+      ...(cost === null ? [] : [`≈ ${cost} credits`]),
+    ],
+    voiceOpen,
+    credits,
+    plan: { name: sub.plan.name, renews: sub.renews, ends: sub.cancelAtPeriodEnd, monthly: sub.plan.monthlyCredits },
+    resume: latest && oldest ? { score: latest.score, number: latest.number, change: latest.id === oldest.id ? null : latest.score - oldest.score } : null,
+    // A new candidate has nothing tested yet, so the card shows its empty text instead of a list of zeros.
+    skills: skills.some((s) => s.value !== null) ? skills.slice(0, 5) : [],
+    next: roadmap.find((m) => !m.complete) ?? null,
+    reports: reports.slice(0, 3),
+    notifications,
+  };
+}

@@ -1,0 +1,78 @@
+[
+  {
+    "slug": "star-answers", "title": "STAR answers", "summary": "Turn a messy story into a clear behavioural answer.", "minutes": 10,
+    "skills": ["Teamwork examples", "Strengths and weaknesses", "Behavioural", "Self-introduction", "Motivation"],
+    "lessons": [
+      { "title": "The four parts", "body": "Situation: where you were, in one sentence.\nTask: what you were responsible for.\nAction: what you did, step by step. This is most of the answer.\nResult: what changed, and what you learned." },
+      { "title": "Say I, then we", "body": "Interviewers want to know your part. Use \"I\" for your own actions and \"we\" for the team's result. If you only use \"we\", expect the follow-up: \"What did you do?\"" },
+      { "title": "End on a result", "body": "Use a number only if it is real. If you did not measure it, describe what people could do afterwards that they could not do before." },
+      { "title": "Practise out loud", "body": "Pick one real story. Say it in under two minutes. Cut the Situation if it runs past twenty seconds." }
+    ],
+    "quiz": [
+      { "q": "Which part should take the most time?", "options": ["Situation", "Task", "Action", "Result"], "answer": 2, "why": "Action shows what you actually did." },
+      { "q": "You never measured the result. What should you do?", "options": ["Estimate a percentage", "Describe the real change", "Skip the result"], "answer": 1, "why": "A true, unmeasured outcome is stronger than an invented number." }
+    ]
+  },
+  {
+    "slug": "explaining-trade-offs", "title": "Explaining trade-offs out loud", "summary": "Show how you decide, not only what you chose.", "minutes": 10,
+    "skills": ["Trade-offs", "Problem-solving", "Prioritisation", "Performance", "Negotiation"],
+    "lessons": [
+      { "title": "Name two options", "body": "Start with the two realistic choices. One option is not a trade-off." },
+      { "title": "Say what matters here", "body": "Pick the one or two things that decide it in this case: time, cost, risk, speed or the user." },
+      { "title": "Choose, and say what you give up", "body": "\"I chose X because Y mattered most. It costs us Z, and I would revisit it if W changed.\"" }
+    ],
+    "quiz": [
+      { "q": "What makes a trade-off answer convincing?", "options": ["Listing every option", "Saying what you gave up", "Choosing the newest tool"], "answer": 1, "why": "Naming the cost shows you understood the choice." }
+    ]
+  },
+  {
+    "slug": "testing-react-components", "title": "Testing React components", "summary": "Test what the user sees, and mock only the edges.", "minutes": 12,
+    "skills": ["Testing", "React", "JavaScript", "Usability testing"],
+    "lessons": [
+      { "title": "Component testing basics", "body": "Render the component, find things the way a user would (by role or label), interact, then check what is on screen. Avoid testing internal state." },
+      { "title": "Mocking API calls", "body": "Mock at the network edge, not inside your components. Cover three cases: success, empty and failure." },
+      { "title": "Waiting for async UI", "body": "Wait for the element you expect to appear. Fixed delays make tests slow and unreliable." },
+      { "title": "What not to test", "body": "Skip library behaviour and styling details. Test the rules your team would be upset to break." }
+    ],
+    "quiz": [
+      { "q": "Which query is closest to how a user finds a button?", "options": ["By CSS class", "By role and name", "By test id"], "answer": 1, "why": "Role and name also check that the control is accessible." },
+      { "q": "Where should you usually mock an API call?", "options": ["At the network edge", "Inside each component", "In the browser"], "answer": 0, "why": "Your own code then runs for real." }
+    ]
+  },
+  {
+    "slug": "error-handling", "title": "Handling slow and failing APIs", "summary": "Timeouts, one retry, and errors people can act on.", "minutes": 10,
+    "skills": ["Error handling", "REST APIs", "APIs", "Performance", "Incident response", "Monitoring"],
+    "lessons": [
+      { "title": "Isolate the failure", "body": "Load independent parts separately, each with its own loading state, so one slow call does not block the rest." },
+      { "title": "Timeouts and retries", "body": "Give every request a time limit. Retry once for reads. Retry writes only when they are safe to repeat." },
+      { "title": "Show a useful error", "body": "Say what failed and offer Retry. Keep whatever the user already typed." }
+    ],
+    "quiz": [
+      { "q": "When is it safe to retry a write automatically?", "options": ["Always", "When it is idempotent", "Never"], "answer": 1, "why": "Repeating an idempotent request has the same effect as sending it once." }
+    ]
+  },
+  {
+    "slug": "explaining-projects", "title": "Explaining your projects", "summary": "A two-minute structure for any project question.", "minutes": 8,
+    "skills": ["Project explanation", "Clear communication", "Storytelling with data", "Documentation", "Stakeholder communication"],
+    "lessons": [
+      { "title": "Start with the user", "body": "Who had the problem, and what could they not do? One or two sentences." },
+      { "title": "Your part and one hard thing", "body": "Say what you built, then go deep on one difficult decision. Depth beats a feature list." },
+      { "title": "What you would change", "body": "End with one thing you would do differently. It shows judgement and invites a good follow-up." }
+    ],
+    "quiz": [
+      { "q": "What should you go deepest on?", "options": ["Every feature", "The tech stack", "One hard decision"], "answer": 2, "why": "One decision shows how you think." }
+    ]
+  },
+  {
+    "slug": "accessible-interfaces", "title": "Accessible interfaces", "summary": "Keyboard, names and contrast: the basics interviewers ask about.", "minutes": 10,
+    "skills": ["Accessibility", "Visual design", "Wireframing", "Prototyping"],
+    "lessons": [
+      { "title": "Use the right element", "body": "A real button gives you focus, keyboard support and a role for free." },
+      { "title": "Give everything a name", "body": "Inputs need labels, icon buttons need text for screen readers, and images need alt text unless they are decorative." },
+      { "title": "Check it quickly", "body": "Unplug the mouse and use Tab, Enter and Esc. Then check text contrast: at least 4.5 to 1 for body text." }
+    ],
+    "quiz": [
+      { "q": "What is the minimum contrast for body text at AA?", "options": ["3 to 1", "4.5 to 1", "7 to 1"], "answer": 1, "why": "3 to 1 applies to large text; 7 to 1 is AAA." }
+    ]
+  }
+]

@@ -1,0 +1,205 @@
+import PDFDocument from "pdfkit";
+import { describe, expect, it, vi } from "vitest";
+import { Interview } from "@/db/models/interview";
+import { Payment } from "@/db/models/payment";
+import { Report } from "@/db/models/report";
+import { Resume } from "@/db/models/resume";
+import { ResumeVersion } from "@/db/models/resumeVersion";
+import { User } from "@/db/models/user";
+import { recordConsent } from "@/server/candidate/consent";
+import { deleteAccount, exportData } from "@/server/candidate/service";
+import { getBalance, grant } from "@/server/credits/service";
+import { getReport } from "@/server/interview/reports";
+import { answerTurn, closeAbandoned, continueInterview, controlInterview, createInterview, endInterview, getInterview } from "@/server/interview/service";
+import { getPayment, receiptUrl } from "@/server/payment/service";
+import { answerMissing, confirmUpload, createUpload, decideSuggestion, getPdf, getResumeStatus, getVersion, latestReady, listVersions, requestPdf } from "@/server/resume/service";
+import { addWeakSkills, completeLesson, getRoadmap, submitQuiz } from "@/server/roadmap/service";
+import { getSkillProgress } from "@/server/skills/service";
+import { writeLocal } from "@/server/storage/service";
+import { getTraining } from "@/server/training/service";
+import { code, makeUser, status, withDatabase } from "./helpers";
+
+withDatabase();
+
+async function person() {
+  const u = await makeUser();
+  await recordConsent(u.id, "ai_processing", true, "signup");
+  await grant({ userId: u.id, type: "purchase", amount: 100, reason: "test", sourceKey: `s:${u.id}` });
+  return u;
+}
+
+const LINES = ["Priya Kumar", "Coimbatore · priya.k@email.com", "Summary", "Frontend developer with 2 years building data-heavy web apps.", "Experience", "Frontend Developer · Brightcart 2023 – Present", "• Worked on the dashboard and made it faster.", "• Built reusable form components used across 12 screens.", "Projects", "Expense tracker — personal finance app in React.", "Skills", "React, TypeScript, CSS, Jest, REST APIs", "Education", "B.E. Computer Science · PSG College of Technology · 2023"];
+function makePdf(lines = LINES): Promise<Buffer> {
+  return new Promise((resolve) => {
+    const doc = new PDFDocument({ font: "assets/fonts/SourceSans3-Regular.ttf" });
+    const parts: Buffer[] = [];
+    doc.on("data", (d: Buffer) => parts.push(d)).on("end", () => resolve(Buffer.concat(parts)));
+    lines.forEach((l) => doc.text(l));
+    doc.end();
+  });
+}
+async function upload(userId: string, file: Buffer) {
+  const { resumeId } = await createUpload(userId, { fileName: "cv.pdf", contentType: "application/pdf", size: file.length });
+  const doc = await Resume.findById(resumeId).lean();
+  await writeLocal(doc!.storageKey, file);
+  await confirmUpload(userId, resumeId, "first");
+  return resumeId;
+}
+const settled = (id: string, resumeId: string) => vi.waitFor(async () => expect((await getResumeStatus(id, resumeId)).status).not.toBe("processing"), { timeout: 15_000, interval: 100 });
+
+describe("resume", () => {
+  it("goes from upload to review, edits and PDF, and charges once", async () => {
+    const { id } = await person();
+    const resumeId = await upload(id, await makePdf());
+    await confirmUpload(id, resumeId, "first"); // a double click
+    await settled(id, resumeId);
+    expect(await getResumeStatus(id, resumeId)).toEqual({ status: "ready", failure: null });
+    await vi.waitFor(async () => expect(await getBalance(id)).toBe(95));
+
+    const v = (await getVersion(id, (await listVersions(id))[0]!.id))!;
+    expect(v.content.name).toBe("Priya Kumar");
+    expect(v.source).toBe("sample");
+    const s = v.suggestions.find((x) => x.section === "experience")!;
+    await decideSuggestion(id, v.id, s.id, { action: "accept" });
+    await answerMissing(id, v.id, v.missing[0]!.id, "Monthly charts from 3 bank exports");
+    const after = (await getVersion(id, v.id))!;
+    expect(JSON.stringify(after.content)).toContain(s.proposed);
+    expect(JSON.stringify(after.content)).toContain("3 bank exports");
+    expect(after.suggestions).toHaveLength(v.suggestions.length - 1);
+
+    await requestPdf(id, v.id);
+    await vi.waitFor(async () => expect((await getPdf(id, v.id)).status).toBe("ready"), { timeout: 10_000 });
+  });
+  it("returns the credits when the file cannot be read", async () => {
+    const { id } = await person();
+    const resumeId = await upload(id, Buffer.from("this is not a pdf at all"));
+    await settled(id, resumeId);
+    expect((await getResumeStatus(id, resumeId)).status).toBe("failed");
+    await vi.waitFor(async () => expect(await getBalance(id)).toBe(100));
+  });
+  it("needs AI consent", async () => {
+    const { id } = await makeUser();
+    expect(await code(createUpload(id, { fileName: "cv.pdf", contentType: "application/pdf", size: 10 }))).toBe("AI_CONSENT_REQUIRED");
+  });
+});
+
+describe("interview", () => {
+  const answer = "First I measured the page because it felt slow, then I split the bundle so that the chart loaded later, and as a result the table appeared at once. After that I added a check so it would stay fast.";
+  const input = { role: "Frontend Developer", level: "mid", mode: "text", type: "full" } as const;
+  async function drain(userId: string, id: string, turnId: string, text = answer) {
+    const { doc, step } = await answerTurn(userId, id, { turnId, answer: text, spoken: false });
+    for await (const e of continueInterview(doc, step)) void e;
+  }
+
+  it("runs all rounds, writes one report and feeds skills and the roadmap", async () => {
+    const { id } = await person();
+    const [a, b] = await Promise.all([createInterview(id, input, "key-1"), createInterview(id, input, "key-1")]);
+    expect(a.id).toBe(b.id);
+    expect(await getBalance(id)).toBe(85);
+
+    let view = await getInterview(id, a.id);
+    const firstTurn = view.turnId!;
+    for (let i = 0; view.status === "live" && i < 12; i++) {
+      await drain(id, a.id, view.turnId!);
+      view = await getInterview(id, a.id);
+    }
+    expect(view.transcript).toHaveLength(6);
+    expect(await code(answerTurn(id, a.id, { turnId: firstTurn, answer: "again", spoken: false }))).toBe("INTERVIEW_ENDED");
+    await vi.waitFor(async () => expect((await getInterview(id, a.id)).status).toBe("complete"), { timeout: 10_000 });
+    expect(await Report.countDocuments({ userId: id })).toBe(1);
+    expect(await getBalance(id)).toBe(85);
+
+    const report = await getReport(id, (await getInterview(id, a.id)).reportId!);
+    expect(report.items).toHaveLength(6);
+    expect(report.overall).toBeCloseTo(report.items.reduce((s, x) => s + x.score, 0) / 6, 1);
+    expect((await getSkillProgress(id, "Frontend Developer")).some((s) => s.value !== null)).toBe(true);
+    const first = await addWeakSkills(id, report.id);
+    expect((await addWeakSkills(id, report.id)).added).toBe(0);
+    expect(await getRoadmap(id)).toHaveLength(first.added);
+  });
+  it("ignores a second answer to the same question", async () => {
+    const { id } = await person();
+    const { id: iv } = await createInterview(id, input, "key-2");
+    const { turnId } = await getInterview(id, iv);
+    const results = await Promise.all([1, 2, 3].map(() => status(answerTurn(id, iv, { turnId: turnId!, answer, spoken: false }))));
+    expect(results.filter((r) => r === 409).length).toBeGreaterThanOrEqual(1);
+    expect((await Interview.findById(iv).lean())?.turns).toHaveLength(1);
+  });
+  it("gives credits back when it ends without an answer, or is left open", async () => {
+    const { id } = await person();
+    const { id: iv } = await createInterview(id, input, "key-3");
+    expect(await endInterview(id, iv)).toEqual({ status: "cancelled" });
+    expect(await getBalance(id)).toBe(100);
+    const { id: open } = await createInterview(id, input, "key-4");
+    await closeAbandoned(new Date(Date.now() + 31 * 60_000));
+    expect((await getInterview(id, open)).status).toBe("cancelled");
+    expect(await getBalance(id)).toBe(100);
+  });
+  it("does not accept answers while paused", async () => {
+    const { id } = await person();
+    const { id: iv } = await createInterview(id, input, "key-5");
+    const { turnId } = await controlInterview(id, iv, "pause");
+    expect(await code(answerTurn(id, iv, { turnId: turnId!, answer, spoken: false }))).toBe("INTERVIEW_PAUSED");
+  });
+  it("refuses voice on the server while no provider is set", async () => {
+    const { id } = await person();
+    expect(await code(createInterview(id, { ...input, mode: "voice" }, "key-6"))).toBe("VOICE_UNAVAILABLE");
+    expect(await getBalance(id)).toBe(100);
+  });
+});
+
+describe("other people's data", () => {
+  it("answers 404 for every kind of record", async () => {
+    const a = await person();
+    const b = await person();
+    await settled(a.id, await upload(a.id, await makePdf()));
+    const version = String((await latestReady(a.id))!._id);
+    const resume = String((await Resume.findOne({ userId: a.id }).lean())!._id);
+    const { id: iv } = await createInterview(a.id, { role: "Data Analyst", level: "mid", mode: "text", type: "hr" }, "key-7");
+    const report = await Report.create({ userId: a.id, interviewId: iv, role: "x", mode: "text", type: "hr", durationMin: 1, overall: 5, headline: "x", rounds: [], items: [], metrics: { wpm: null, words: 0, fillers: 0, topFiller: null, topFillerCount: 0 }, skills: [] });
+    await Payment.create({ userId: a.id, orderId: "mine", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid", invoiceKey: "invoices/x.pdf" });
+    const turnId = (await getInterview(a.id, iv)).turnId!;
+
+    const tries = [
+      getResumeStatus(b.id, resume), confirmUpload(b.id, resume, "x"), decideSuggestion(b.id, version, "x", { action: "accept" }), answerMissing(b.id, version, "x", "hello"),
+      requestPdf(b.id, version), getPdf(b.id, version), getInterview(b.id, iv), answerTurn(b.id, iv, { turnId, answer: "hi", spoken: false }), endInterview(b.id, iv), controlInterview(b.id, iv, "pause"),
+      getReport(b.id, String(report._id)), addWeakSkills(b.id, String(report._id)), getPayment(b.id, "mine"), receiptUrl(b.id, "mine"), getReport(b.id, "not-an-id"),
+    ];
+    expect(await Promise.all(tries.map(status))).toEqual(tries.map(() => 404));
+    expect(await getVersion(b.id, version)).toBeNull();
+    expect(await status(getReport(a.id, String(report._id)))).toBe(200);
+  });
+});
+
+describe("training", () => {
+  it("completes a module only with every lesson and every answer right", async () => {
+    const { id } = await makeUser();
+    const t = (await getTraining("error-handling"))!;
+    const right = t.quiz.map((q) => q.answer);
+    expect((await submitQuiz(id, t.slug, right)).correct).toBe(t.quiz.length);
+    expect((await getRoadmap(id))[0]?.complete).toBe(false);
+    for (let i = 0; i < t.lessons.length; i++) await completeLesson(id, t.slug, i);
+    await submitQuiz(id, t.slug, right);
+    expect((await getRoadmap(id))[0]?.complete).toBe(true);
+  });
+});
+
+describe("account", () => {
+  it("exports everything and then deletes content and identity", async () => {
+    const a = await person();
+    await settled(a.id, await upload(a.id, await makePdf()));
+    await Payment.create({ userId: a.id, orderId: "kept", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid" });
+    const data = await exportData(a.id);
+    expect(data.profile?.email).toBe(a.user.email);
+    expect(data.resumeVersions).toHaveLength(1);
+    expect(JSON.stringify(data)).not.toMatch(/tokenHash|storageKey|reservationId|tokenVersion/);
+
+    await deleteAccount(a.id);
+    expect(await ResumeVersion.countDocuments({ userId: a.id })).toBe(0);
+    expect(await Resume.countDocuments({ userId: a.id })).toBe(0);
+    const u = await User.findById(a.id).lean();
+    expect(u).toMatchObject({ name: "Deleted account" });
+    expect(u?.email).toBeUndefined();
+    expect(await Payment.countDocuments({ userId: a.id })).toBe(1);
+  });
+});

@@ -1,0 +1,9 @@
+import { CHALLENGE_COOKIE } from "@/lib/cookies";
+import { RESEND_COOLDOWN_SEC } from "@/server/auth/otp";
+import { resendOtp } from "@/server/auth/service";
+import { route } from "@/server/shared/route";
+
+export const POST = route({ auth: "none", limit: { key: "otp-ip", max: 10, windowSec: 3600, by: "ip" } }, async ({ req }) => {
+  await resendOtp(req.cookies.get(CHALLENGE_COOKIE)?.value);
+  return { waitSec: RESEND_COOLDOWN_SEC };
+});

@@ -1,0 +1,20 @@
+import { AppBar } from "@/components/portal/app-bar";
+import { BottomTabs } from "@/components/portal/bottom-tabs";
+import { requirePage } from "@/server/auth/session";
+import { getBalance } from "@/server/credits/service";
+import { unreadCount } from "@/server/notification/service";
+
+export const instant = false;
+
+export default async function ShellLayout({ children }: LayoutProps<"/">) {
+  const { userId, user } = await requirePage();
+  const [credits, unread] = await Promise.all([getBalance(userId), unreadCount(userId)]);
+  return (
+    <>
+      <a href="#main" className="sr-only z-50 rounded-chip bg-card px-5 py-3 font-bold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <AppBar name={user.name} credits={credits} unread={unread} />
+      <main id="main" className="wrap-portal pb-[calc(96px+env(safe-area-inset-bottom))] pt-2 xl:pb-16 xl:pt-6">{children}</main>
+      <BottomTabs />
+    </>
+  );
+}
