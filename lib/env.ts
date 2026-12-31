@@ -142,7 +142,10 @@ const schema = z.object({
 
   CASHFREE_APP_ID: service(z.string().min(5)),
   CASHFREE_SECRET: service(z.string().min(10)),
-  CASHFREE_ENV: (isProd ? z.enum(["sandbox", "production"]) : z.enum(["sandbox"])).default("sandbox"), // demo can never take real money
+    CASHFREE_ENV: z
+    .enum(["sandbox", "production"])
+    .default("sandbox")
+    .refine((v) => isProd || v === "sandbox", { message: 'must be "sandbox" outside production' }), // demo can never take real money
   CASHFREE_API_VERSION: z.string().default("2025-01-01"),
 
   ANTHROPIC_API_KEY: service(z.string().min(20)),
