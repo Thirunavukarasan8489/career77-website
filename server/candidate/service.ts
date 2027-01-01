@@ -14,7 +14,7 @@ import { User, type UserDoc } from "@/db/models/user";
 import { audit } from "@/server/audit/service";
 import { revokeAllSessions } from "@/server/auth/session";
 import { reverse } from "@/server/credits/service";
-import { deleteObject } from "@/server/storage/service";
+import { deleteFolder } from "@/server/storage/service";
 import { getConsents, recordConsent } from "./consent";
 import type { onboardingSchema, profileSchema } from "./schemas";
 
@@ -59,17 +59,14 @@ export async function deleteAccount(userId: string): Promise<void> {
   const mine = { userId };
   // Sign-in stops first. If a later step fails, running this again finishes the work.
   await revokeAllSessions(userId);
-  const [resumes, versions, open] = await Promise.all([
-    Resume.find(mine).select("storageKey").lean(),
-    ResumeVersion.find(mine).select("pdf").lean(),
-    CreditLedger.find({ userId, status: "reserved" }).select("_id").lean(),
-  ]);
+  const open = await CreditLedger.find({ userId, status: "reserved" }).select("_id").lean();
   for (const r of open) await reverse(String(r._id), "account_deleted");
-  await Promise.all([...resumes.map((r) => r.storageKey), ...versions.flatMap((v) => (v.pdf?.key ? [v.pdf.key] : []))].map(deleteObject));
   await Promise.all([
     Resume.deleteMany(mine), ResumeVersion.deleteMany(mine), Interview.deleteMany(mine), Report.deleteMany(mine),
     Roadmap.deleteMany(mine), Notification.deleteMany(mine), Subscription.deleteMany(mine),
   ]);
+  // After the records: a PDF that is being made right now finds no record any more and removes itself.
+  await Promise.all([deleteFolder(`resumes/${userId}`), deleteFolder(`exports/${userId}`)]);
   await User.updateOne({ _id: userId }, { $set: { name: "Deleted account", deletedAt: new Date() }, $unset: { email: 1, phone: 1, targetRole: 1, level: 1 } });
   await audit("account.delete", userId);
 }

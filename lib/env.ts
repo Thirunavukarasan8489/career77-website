@@ -97,7 +97,7 @@ const localPreview = process.env.LOCAL_PREVIEW === "1" && /^http:\/\/localhost(:
 /**
  * Client demo before the paid keys exist. Only on a preview host (*.vercel.app or one listed in DEMO_HOSTS),
  * never on a live host. Uses the same local stand-ins as development: sample AI output, OTP shown on screen,
- * Cashfree sandbox or mock payment, no captcha.
+ * Cashfree sandbox or mock payment, no captcha. The four secrets must be its own.
  */
 const demoHosts = (process.env.DEMO_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
 const demoMode =
@@ -114,20 +114,34 @@ const isProd = process.env.NODE_ENV === "production" && !localPreview && !demoMo
 
 /** Required in production. In development, tests and demo a missing value falls back to a local default. */
 const need = <T extends z.ZodType<string>>(schema: T, dev: string) => (isProd ? schema : schema.default(dev as never));
+/** Required in production and in a demo, because anyone can reach both. The values below are public: they are in the code. */
+const secret = (min: number, dev: string) => {
+  const own = z.string().min(min).refine((v) => !v.startsWith("development-only"), { message: "must be your own secret value" });
+  return isProd || demoMode ? own : z.string().min(min).default(dev);
+};
 /** Required in production, simply absent in development and demo (the code then uses a local stand-in). */
 const service = <T extends z.ZodType>(schema: T) => (isProd ? schema : schema.optional());
+
+/**
+ * Both apps use names such as `users` and `creditCosts` for different records. Until step 8 of the guide this app
+ * must not open the admin's database: pages would break, and candidates would be saved among the admins.
+ */
+const ADMIN_DATABASE = /^mongodb(?:\+srv)?:\/\/[^/]+\/career77_(?:dev|staging|prod)(?:\?|$)/;
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   SITE_URL: need(z.url(), "http://localhost:3000"),
 
-  MONGODB_URI: need(z.string().startsWith("mongodb"), "mongodb://127.0.0.1:27017/career77-website"),
+  MONGODB_URI: need(
+    z.string().startsWith("mongodb").refine((uri) => !ADMIN_DATABASE.test(uri), { message: "is the database of the admin panel. Use this app's own one, such as career77-website" }),
+    "mongodb://127.0.0.1:27017/career77-website",
+  ),
   REDIS_URL: service(z.string().startsWith("redis")),
 
-  JWT_ACCESS_SECRET: need(z.string().min(48), "development-only-access-secret-do-not-use-in-production"),
-  OTP_PEPPER: need(z.string().min(32), "development-only-otp-pepper-do-not-use"),
-  CSRF_SECRET: need(z.string().min(32), "development-only-csrf-secret-do-not-use"),
-  REVALIDATE_SECRET: need(z.string().min(32), "development-only-revalidate-secret-x"),
+  JWT_ACCESS_SECRET: secret(48, "development-only-access-secret-do-not-use-in-production"),
+  OTP_PEPPER: secret(32, "development-only-otp-pepper-do-not-use"),
+  CSRF_SECRET: secret(32, "development-only-csrf-secret-do-not-use"),
+  REVALIDATE_SECRET: secret(32, "development-only-revalidate-secret-x"),
   TURNSTILE_SECRET: service(z.string().min(10)),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 

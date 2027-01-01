@@ -10,7 +10,8 @@ import { clientIp } from "@/server/shared/rate-limit";
 import { isVague, nextStep, PLANS, remainingMs } from "@/server/interview/engine";
 import { groupAnswers, metrics } from "@/server/interview/report";
 import { verifyWebhook } from "@/server/payment/cashfree";
-import { checkFile, keepOnlyCopied, parseByHeadings } from "@/server/resume/parser";
+import { checkFile } from "@/server/resume/file";
+import { keepOnlyCopied, parseByHeadings } from "@/server/resume/parser";
 import { overallScore, scoreSections } from "@/server/resume/scoring";
 import { addMonth } from "@/server/subscription/service";
 

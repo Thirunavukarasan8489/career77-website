@@ -1,4 +1,5 @@
 import "server-only";
+import type { S3Client } from "@aws-sdk/client-s3";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env, isProduction } from "@/lib/env";
@@ -7,9 +8,10 @@ import { hmac, safeEqual } from "@/server/shared/ids";
 const URL_TTL_SEC = 5 * 60;
 const onS3 = () => Boolean(env.S3_RESUME_BUCKET);
 
-async function s3() {
-  const { S3Client } = await import("@aws-sdk/client-s3");
-  return new S3Client({ region: env.AWS_REGION, ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT, forcePathStyle: true } : {}) });
+let client: Promise<S3Client> | undefined;
+/** One client for the whole process, so its connections are used again. */
+function s3(): Promise<S3Client> {
+  return (client ??= import("@aws-sdk/client-s3").then(({ S3Client }) => new S3Client({ region: env.AWS_REGION, ...(env.S3_ENDPOINT ? { endpoint: env.S3_ENDPOINT, forcePathStyle: true } : {}) })));
 }
 
 // ---- Local stand-in for S3. It only exists outside production. ----
@@ -84,4 +86,25 @@ export async function deleteObject(key: string): Promise<void> {
   if (!onS3()) return rm(localPath(key), { force: true });
   const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
   await (await s3()).send(new DeleteObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key }));
+}
+
+/** Deletes everything in one candidate's folder, also files the database no longer knows, such as `exports/<id>`. */
+export async function deleteFolder(folder: string): Promise<void> {
+  if (!/^[a-z]+\/[\w-]+$/.test(folder)) throw new Error("bad storage folder");
+  if (!onS3()) {
+    if (isProduction) throw new Error("S3 is not configured");
+    return rm(path.join(process.cwd(), ".data", "storage", ...folder.split("/")), { recursive: true, force: true });
+  }
+  const { DeleteObjectsCommand, ListObjectsV2Command } = await import("@aws-sdk/client-s3");
+  const Bucket = env.S3_RESUME_BUCKET;
+  let next: string | undefined;
+  do {
+    const page = await (await s3()).send(new ListObjectsV2Command({ Bucket, Prefix: `${folder}/`, ContinuationToken: next }));
+    const Objects = (page.Contents ?? []).map(({ Key }) => ({ Key }));
+    if (Objects.length) {
+      const { Errors } = await (await s3()).send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+      if (Errors?.length) throw new Error(`${Errors.length} files could not be deleted`);
+    }
+    next = page.NextContinuationToken;
+  } while (next);
 }

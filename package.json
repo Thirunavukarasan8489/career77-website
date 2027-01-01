@@ -8,13 +8,13 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "node scripts/test.mjs",
     "test:e2e": "playwright test",
     "dev:db": "node scripts/dev-db.mjs",
     "build:worker": "node scripts/bundle.mjs",
-    "worker": "node --env-file-if-exists=.env.local dist/jobs/worker.js",
-    "db:indexes": "npm run build:worker && node --env-file-if-exists=.env.local dist/scripts/db.js indexes",
-    "db:seed": "npm run build:worker && node --env-file-if-exists=.env.local dist/scripts/db.js seed"
+    "worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/jobs/worker.js",
+    "db:indexes": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/db.js indexes",
+    "db:seed": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/db.js seed"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -22,7 +22,7 @@
     "@aws-sdk/client-ses": "^3.1197.0",
     "@aws-sdk/client-sns": "^3.1197.0",
     "@aws-sdk/s3-request-presigner": "^3.1197.0",
-    "bullmq": "^5.81.6",
+    "bullmq": "^6.9.13",
     "ioredis": "^5.11.1",
     "jose": "^6.3.1",
     "mammoth": "^1.13.1",
@@ -39,7 +39,7 @@
   "devDependencies": {
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/pdfkit": "^0.17.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -47,18 +47,13 @@
     "esbuild": "^0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
-    "mongodb-memory-server": "^10.4.3",
+    "mongodb-memory-server": "^12.1.0",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vite": "^6.4.6",
-    "vitest": "^3.2.7"
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22"
-  },
-  "overrides": {
-    "bullmq": {
-      "semver": "7.8.6"
-    }
+    "node": ">=24"
   }
 }

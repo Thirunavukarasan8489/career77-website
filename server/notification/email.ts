@@ -1,4 +1,6 @@
 import "server-only";
+import type { SESClient } from "@aws-sdk/client-ses";
+import type { SNSClient } from "@aws-sdk/client-sns";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { env, isProduction } from "@/lib/env";
@@ -15,10 +17,14 @@ async function devOutbox(kind: "email" | "sms", to: string, text: string): Promi
   await writeFile(path.join(dir, `${kind}-${to.replace(/[^\w.-]+/g, "_")}.txt`), body, "utf8");
 }
 
+// One client each for the whole process, so its connections are used again.
+let ses: SESClient | undefined;
+let sns: SNSClient | undefined;
+
 export async function sendEmail(mail: Mail): Promise<void> {
   if (!env.SES_FROM) return devOutbox("email", mail.to, `${mail.subject}\n\n${mail.text}`);
-  const { SESClient, SendEmailCommand } = await import("@aws-sdk/client-ses");
-  await new SESClient({ region: env.AWS_REGION }).send(
+  const { SESClient: Client, SendEmailCommand } = await import("@aws-sdk/client-ses");
+  await (ses ??= new Client({ region: env.AWS_REGION })).send(
     new SendEmailCommand({
       Source: `Career77 <${env.SES_FROM}>`,
       Destination: { ToAddresses: [mail.to] },
@@ -33,9 +39,9 @@ export async function sendEmail(mail: Mail): Promise<void> {
 /** Indian SMS needs a sender id plus the DLT entity and template ids registered with the operator. */
 export async function sendSms(to: string, text: string): Promise<void> {
   if (!env.SMS_SENDER_ID) return devOutbox("sms", to, text);
-  const { SNSClient, PublishCommand } = await import("@aws-sdk/client-sns");
+  const { SNSClient: Client, PublishCommand } = await import("@aws-sdk/client-sns");
   const attr = (v: string) => ({ DataType: "String", StringValue: v });
-  await new SNSClient({ region: env.AWS_REGION }).send(
+  await (sns ??= new Client({ region: env.AWS_REGION })).send(
     new PublishCommand({
       PhoneNumber: to,
       Message: text,

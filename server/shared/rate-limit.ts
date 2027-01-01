@@ -26,6 +26,14 @@ export async function limitBy(key: string, id: string, max: number, windowSec: n
   }
 }
 
+/**
+ * For every change that has no limit of its own. Without sign-in it counts by address, and a college or a
+ * mobile network shares one address, so that number is higher.
+ */
+export function limitWrites(headers: Headers, userId: string | null): Promise<void> {
+  return userId ? limitBy("write", `u:${userId}`, 60, 60) : limitBy("write", `ip:${clientIp(headers)}`, 300, 60);
+}
+
 export function rateLimit(rule: LimitRule, headers: Headers, userId: string | null): Promise<void> {
   const id = rule.by === "user" && userId ? `u:${userId}` : `ip:${clientIp(headers)}`;
   return limitBy(rule.key, id, rule.max, rule.windowSec);

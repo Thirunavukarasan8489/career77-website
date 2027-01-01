@@ -51,6 +51,7 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
+// Left out: files, webhooks, and uploads to the local stand-in for S3, which are larger than the proxy accepts.
 export const config = {
-  matcher: [{ source: "/((?!_next/static|_next/image|icon.svg|opengraph-image|api/webhooks).*)" }],
+  matcher: [{ source: "/((?!_next/static|_next/image|icon.svg|opengraph-image|api/webhooks|api/v1/dev-storage).*)" }],
 };

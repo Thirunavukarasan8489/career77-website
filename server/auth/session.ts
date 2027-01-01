@@ -10,6 +10,7 @@ import { ACCESS_COOKIE, ACCESS_TTL_SEC, REFRESH_COOKIE, REFRESH_TTL_SEC, SECURE_
 import { env } from "@/lib/env";
 import { AppError } from "@/server/shared/errors";
 import { sha256 } from "@/server/shared/ids";
+import { limitWrites } from "@/server/shared/rate-limit";
 import { newRefreshToken, readRefreshToken, signAccessToken, verifyAccessToken } from "./tokens";
 
 export type AuthSession = { userId: string; sessionId: string; user: UserDoc };
@@ -47,10 +48,11 @@ export async function requirePage(opts: { onboarded?: boolean } = {}): Promise<A
   return session;
 }
 
-/** For Server Actions. */
+/** For Server Actions. Every one of them changes something, so they share the limit for changes. */
 export async function requireAction(): Promise<AuthSession> {
   const session = await getSession();
   if (!session) throw new AppError(401, "UNAUTHENTICATED", "Your session ended. Please refresh the page.");
+  await limitWrites(await headers(), session.userId);
   return session;
 }
 

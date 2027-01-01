@@ -8,8 +8,9 @@ import { assertAiConsent } from "@/server/candidate/consent";
 import { reserve, reverse } from "@/server/credits/service";
 import { AppError, notFound } from "@/server/shared/errors";
 import { newId } from "@/server/shared/ids";
+import { logger } from "@/server/shared/logger";
 import { roleSkills } from "@/server/skills/roles";
-import { downloadUrl, objectSize, uploadUrl } from "@/server/storage/service";
+import { deleteObject, downloadUrl, objectSize, uploadUrl } from "@/server/storage/service";
 import { getCost } from "@/server/subscription/plans";
 import { replaceLine } from "./review";
 import { RESUME_TYPES } from "./schemas";
@@ -101,11 +102,17 @@ async function saveOrConflict(doc: { save(): Promise<unknown> }): Promise<void> 
   }
 }
 
+/** An edit makes the old PDF wrong. The edit counts even if the file can't be removed: it then goes with the account. */
+async function removePdf(key: string | undefined): Promise<void> {
+  if (key) await deleteObject(key).catch((err: unknown) => logger.warn({ err }, "old resume PDF could not be deleted"));
+}
+
 export async function decideSuggestion(userId: string, versionId: string, sid: string, d: { action: "accept" | "reject" } | { action: "edit"; text: string }) {
   const doc = await load(userId, versionId);
   const s = doc.suggestions.find((x) => x.id === sid);
   if (!s) throw notFound();
   if (s.status !== "open") return { status: s.status, score: doc.score };
+  const oldPdf = d.action === "reject" ? undefined : doc.pdf?.key;
   if (d.action === "reject") s.status = "rejected";
   else {
     const text = d.action === "edit" ? d.text : s.proposed;
@@ -120,6 +127,7 @@ export async function decideSuggestion(userId: string, versionId: string, sid: s
   }
   doc.markModified("suggestions");
   await saveOrConflict(doc);
+  await removePdf(oldPdf);
   return { status: s.status, score: doc.score };
 }
 
@@ -147,16 +155,20 @@ export async function answerMissing(userId: string, versionId: string, missingId
   m.status = "answered";
   doc.facts.push(text);
   doc.score = rescore(c, doc.targetRole);
+  const oldPdf = doc.pdf?.key;
   doc.pdf = undefined;
   doc.markModified("content");
   doc.markModified("missing");
   await saveOrConflict(doc);
+  await removePdf(oldPdf);
 }
 
 export async function requestPdf(userId: string, versionId: string): Promise<void> {
   const doc = await load(userId, versionId);
   if (doc.pdf && doc.pdf.status !== "failed") return;
-  await ResumeVersion.updateOne({ _id: doc._id }, { $set: { pdf: { status: "processing" } } });
+  // The name is saved first, so a repeated job writes the same file again instead of leaving one behind.
+  await ResumeVersion.updateOne({ _id: doc._id, userId }, { $set: { pdf: { status: "processing", key: `exports/${userId}/${newId()}.pdf` } } });
+  await removePdf(doc.pdf?.key);
   await enqueue("pdfExport", { versionId });
 }
 

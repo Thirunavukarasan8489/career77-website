@@ -1,6 +1,6 @@
 import "server-only";
 import { connectMongo } from "@/db/mongo";
-import { ResumeFileError } from "@/server/resume/parser";
+import { ResumeFileError } from "@/server/resume/file";
 import { sendEmail } from "@/server/notification/email";
 import { PdfTextError } from "@/server/shared/pdf";
 import { failReport, interviewReport } from "./processors/interviewReport";

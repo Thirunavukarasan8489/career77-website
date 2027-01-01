@@ -13,16 +13,19 @@ export const PLANS_TAG = "plans";
 
 const fallbackPlans = fallback.plans as PublicPlan[];
 
+// The admin side writes these records, so a missing field must not break a page, and a record without a name is left out.
 async function readPlans(): Promise<PublicPlan[]> {
   await connectMongo();
   const rows = await Plan.find({ active: true }).sort({ order: 1 }).lean();
-  return rows.map((p) => ({ code: p.code, kind: p.kind, name: p.name, pricePaise: p.pricePaise, monthlyCredits: p.monthlyCredits, features: p.features, voice: p.voice }));
+  return rows
+    .filter((p) => p.code && p.name)
+    .map((p) => ({ code: p.code, kind: p.kind ?? "plan", name: p.name, pricePaise: p.pricePaise ?? null, monthlyCredits: p.monthlyCredits ?? null, features: p.features ?? [], voice: p.voice ?? false }));
 }
 
 async function readCosts(): Promise<PublicCost[]> {
   await connectMongo();
   const rows = await CreditCost.find().sort({ order: 1 }).lean();
-  return rows.map((c) => ({ key: c.key, label: c.label, credits: c.credits, plans: c.plans }));
+  return rows.filter((c) => c.key && c.label).map((c) => ({ key: c.key, label: c.label, credits: c.credits ?? null, plans: c.plans ?? [] }));
 }
 
 /** For the static marketing pages. The admin side clears the "plans" tag when plans change. */

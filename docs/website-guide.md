@@ -15,7 +15,7 @@ If they disagree: the contract wins for data, this guide for addresses and order
 
 ## The product
 
-Two repos, two apps, one MongoDB database. The candidate portal is part of this app and has no repo of its own.
+Two repos, two apps, one MongoDB database and one Redis. The candidate portal is part of this app and has no repo of its own.
 
 | Part | Address | Repo |
 |---|---|---|
@@ -59,7 +59,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 | # | Step | State |
 |---|---|---|
 | A | `CLAUDE.md`: rules and processes | Done |
-| S | Security problems that can't wait | Open |
+| S | Security problems that can't wait | Done |
 | B | Clean folders, no `server/` | Open |
 | 1 | Move the portal to `/candidate` | Open |
 | 2 | Candidates, sign-in and consent | Open |
@@ -114,9 +114,11 @@ Fixed later, in the step that rewrites the area:
 | If Redis fails right after a save, a receipt, resume or report stays "in progress" for ever | 4, 5 |
 | Each interview answer loads the interview three times, and repeated requests can start several AI calls | 5 |
 | Each training page loads all lessons | 5 |
+| A resume that is being read while its account is deleted is saved afterwards. An upload address also works for 5 more minutes | 7 |
 | Unfinished uploads stay in storage. Contact messages and activity logs are kept for ever | 5, 7 |
 | No hourly or daily limit for AI cost | 6 |
 | `TRUSTED_PROXY_HOPS` must fit the real server, or the limits by address don't work | 9 |
+| The app's AWS user needs `s3:ListBucket`, or an account can't be deleted. A bucket that keeps old versions needs a rule that removes them | 9 |
 
 **Done when** each problem in the first table has a test that passes.
 
@@ -317,7 +319,8 @@ Look for the candidate's status, not for the status of the request. The admin wo
 
 1. Search for the old names. `users`, `plans`, `payments`, `webhookEvents`, `creditLedger`, `interviews`, `consents` and `auditLogs` must not be a collection of this app any more.
 2. Set `autoIndex: false` also in development. `db:indexes` creates only the indexes of this app's own collections: `sessions`, `resumeVersions`, `reports`, `roadmaps`, `notifications`, `trainingModules`, `idempotencyKeys`, `contactMessages` and `candidateActivityLogs`.
-3. Use a new, empty MongoDB replica set and put the same `MONGODB_URI` into both apps.
+3. Use a new, empty MongoDB replica set and put the same `MONGODB_URI` into both apps. Remove the check `ADMIN_DATABASE` in the environment file, which refuses the admin's database until now.
+   Put the same `REDIS_URL` into both apps as well, once the admin uses Redis. Each app then needs its own beginning for its key and queue names, so that they don't mix.
 4. Run `npm run seed` in `career77-admin`, then `npm run db:indexes` and `npm run db:seed` here.
 5. In the admin panel, publish a plan, a role and the credit costs. Turn on the AI features.
 6. Go through this list with both apps open:
@@ -338,6 +341,16 @@ Look for the candidate's status, not for the status of the request. The admin wo
 ### C. Final pass
 
 Run every check in `CLAUDE.md` on the whole app: speed, all screen sizes in light and dark, keyboard, SEO and security. Compare the speed with the baseline of step S.
+
+Baseline of 1 January 2027, on a developer's computer with a slowed phone (1.6 Mbit/s, 4 times slower processor):
+
+| Value | Measured | Target |
+|---|---|---|
+| Main content visible, six public pages | 0.7 to 1.5 s | 2.5 s |
+| Layout shift | 0.001 or less | 0.05 |
+| JavaScript, gzipped: home, pricing, features, FAQ | 147 to 149 KB | 120 KB |
+| JavaScript, gzipped: contact, login | 181 to 182 KB | 120 KB |
+| 20 visitors at once, home and pricing (p95) | 118 to 172 ms | |
 
 **Done when** every target is met, or the user has accepted the ones that are not.
 

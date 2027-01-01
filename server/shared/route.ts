@@ -3,13 +3,13 @@ import { connection, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { connectMongo } from "@/db/mongo";
 import { getSessionFromRequest, type AuthSession } from "@/server/auth/session";
+import { readBody } from "./body";
 import { verifyCsrf } from "./csrf";
 import { AppError } from "./errors";
 import { newRequestId } from "./ids";
 import { logger } from "./logger";
-import { rateLimit, type LimitRule } from "./rate-limit";
+import { limitWrites, rateLimit, type LimitRule } from "./rate-limit";
 
-const MAX_JSON_BYTES = 100 * 1024;
 type Auth = "required" | "none";
 
 type Options<A extends Auth, B extends z.ZodType> = { auth: A; body?: B; limit?: LimitRule };
@@ -22,10 +22,8 @@ type Ctx<A extends Auth, B extends z.ZodType> = {
 };
 
 async function readJson(req: NextRequest): Promise<unknown> {
-  const tooBig = new AppError(413, "TOO_LARGE", "That is too much data for one request.");
-  if (Number(req.headers.get("content-length") ?? 0) > MAX_JSON_BYTES) throw tooBig;
-  const text = await req.text();
-  if (Buffer.byteLength(text) > MAX_JSON_BYTES) throw tooBig;
+  const text = await readBody(req);
+  if (text === null) throw new AppError(413, "TOO_LARGE", "That is too much data for one request.");
   if (!text) return {};
   try {
     return JSON.parse(text);
@@ -43,13 +41,15 @@ export function route<A extends Auth, B extends z.ZodType = z.ZodUndefined>(
     await connection(); // API answers are never made at build time
     const requestId = newRequestId();
     const headers: Record<string, string> = { "x-request-id": requestId, "cache-control": "no-store" };
+    const writes = req.method !== "GET" && req.method !== "HEAD";
     try {
-      if (req.method !== "GET" && req.method !== "HEAD") verifyCsrf(req);
+      if (writes) verifyCsrf(req);
       await connectMongo();
 
       const session = opts.auth === "required" ? await getSessionFromRequest(req) : null;
       if (opts.auth === "required" && !session) throw new AppError(401, "UNAUTHENTICATED", "Please sign in again.");
       if (opts.limit) await rateLimit(opts.limit, req.headers, session?.userId ?? null);
+      else if (writes) await limitWrites(req.headers, session?.userId ?? null);
 
       const body = (opts.body ? opts.body.parse(await readJson(req)) : undefined) as z.infer<B>;
       const params = (await context.params) as Record<string, string>;

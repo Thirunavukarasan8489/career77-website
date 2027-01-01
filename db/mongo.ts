@@ -2,20 +2,29 @@ import "server-only";
 import mongoose, { type ClientSession } from "mongoose";
 import { env, isProduction } from "@/lib/env";
 
-type Cached = { conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null; canTransact: boolean | null };
+type Cached = { uri?: string; conn: typeof mongoose | null; promise: Promise<typeof mongoose> | null; canTransact: boolean | null };
 const g = globalThis as unknown as { __mongo?: Cached };
 const cached: Cached = g.__mongo ?? (g.__mongo = { conn: null, promise: null, canTransact: null });
 
 mongoose.set("strictQuery", true);
 mongoose.set("sanitizeFilter", true); // blocks $-operator injection in query filters
 
-export async function connectMongo(): Promise<typeof mongoose> {
-  if (cached.conn && mongoose.connection.readyState === 1) return cached.conn;
-  cached.promise ??= mongoose.connect(env.MONGODB_URI, {
+const connect = (uri: string) =>
+  mongoose.connect(uri, {
     maxPoolSize: 20,
     serverSelectionTimeoutMS: 5000,
     autoIndex: !isProduction, // production indexes come from db/indexes.ts at deploy
   });
+
+export async function connectMongo(): Promise<typeof mongoose> {
+  const uri = env.MONGODB_URI;
+  if (cached.uri !== uri) {
+    // `next dev` reads a changed .env without a restart. The open connection would stay on the old database.
+    const isOpen = cached.promise !== null;
+    Object.assign(cached, { uri, conn: null, canTransact: null, promise: isOpen ? mongoose.disconnect().then(() => connect(uri)) : null });
+  }
+  if (cached.conn && mongoose.connection.readyState === 1) return cached.conn;
+  cached.promise ??= connect(uri);
   try {
     cached.conn = await cached.promise;
   } catch (err) {

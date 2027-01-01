@@ -8,7 +8,7 @@ Career77 is an AI career development and interview-practice product, built by Sl
 | Candidate portal | `career77.in/candidate` | this one |
 | Admin panel | `admin.career77.in` | `career77-admin` |
 
-Both repos will share one MongoDB database. The portal has no repo of its own.
+**The whole project has one MongoDB database and one Redis**, shared by both repos. This app moves onto them in step 8 of the guide, when its collections match the contract. Until then it uses its own development database. The portal has no repo of its own.
 
 @AGENTS.md
 

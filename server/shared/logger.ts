@@ -1,30 +1,5 @@
-// import "server-only";
-// import pino from "pino";
-
-// /** JSON logs. Never pass resume text, answers, codes or tokens here; redaction is only a safety net. */
-// export const logger = pino({
-//   level: process.env.NODE_ENV === "test" ? "silent" : (process.env.LOG_LEVEL || "info"),
-//   base: undefined,
-//   redact: {
-//     paths: [
-//       "req.headers.cookie", "req.headers.authorization", "cookie", "authorization", "email", "phone",
-//       "*.otp", "*.code", "*.token", "*.password", "*.secret", "*.email", "*.phone", "resume.*", "answer.*",
-//     ],
-//     censor: "[redacted]",
-//   },
-//   serializers: {
-//     // Error messages from drivers can quote document values, so only the type, code and stack frames are kept.
-//     err: (e: unknown) => {
-//       if (!(e instanceof Error)) return { type: typeof e };
-//       const frames = (e.stack ?? "").split("\n").filter((l) => l.trim().startsWith("at ")).slice(0, 12);
-//       return { type: e.name, code: (e as { code?: unknown }).code, message: e.name.startsWith("Mongo") ? undefined : e.message.slice(0, 300), stack: frames };
-//     },
-//   },
-// });
-
-
 import "server-only";
-import pino, { type LevelWithSilent } from "pino";
+import pino, { type LevelWithSilent, type LoggerOptions } from "pino";
 
 const LEVELS: readonly LevelWithSilent[] = ["fatal", "error", "warn", "info", "debug", "trace", "silent"];
 
@@ -34,16 +9,37 @@ function pickLevel(): LevelWithSilent {
   return (LEVELS as readonly string[]).includes(raw) ? (raw as LevelWithSilent) : "info";
 }
 
-/** JSON logs. Never pass resume text, answers, codes or tokens here; redaction is only a safety net. */
-export const logger = pino({
+/** These errors repeat the value that was wrong, such as an email address or an answer. */
+const QUOTES_VALUES = /^(Mongo|BSON|Validat|Cast|Strict|Object(Parameter|Expected)|Syntax|\$?Zod)/;
+
+const mask = (text: string) => text.replace(/[^\s"'<>,:;()]+@[^\s"'<>,;()]+/g, "[email]").replace(/\+?\d(?:[\s-]?\d){7,}/g, "[number]").slice(0, 300);
+
+/** Keeps what is needed to find the problem: kind, number, a safe message and the place in the code. */
+export function describeError(err: unknown, depth = 0): object {
+  if (!(err instanceof Error)) return { type: typeof err };
+  return {
+    type: err.name,
+    errorCode: (err as { code?: unknown }).code, // not "code", because that name is hidden for sign-in codes
+    message: QUOTES_VALUES.test(err.name) ? undefined : mask(err.message),
+    stack: (err.stack ?? "").split("\n").filter((line) => /^\s+at .+:\d+:\d+\)?$/.test(line)).slice(0, 12),
+    cause: err.cause && depth < 2 ? describeError(err.cause, depth + 1) : undefined,
+  };
+}
+
+export const logOptions: LoggerOptions = {
   level: pickLevel(),
   base: undefined,
   redact: {
     paths: [
-      "req.headers.cookie", "req.headers.authorization", "headers.cookie", "headers.authorization",
-      "*.otp", "*.code", "*.token", "*.accessToken", "*.refreshToken", "*.password", "*.secret",
+      "req.headers.cookie", "req.headers.authorization", "headers.cookie", "headers.authorization", "cookie", "authorization",
+      "email", "phone", "to", "otp", "code", "token",
+      "*.email", "*.phone", "*.to", "*.otp", "*.code", "*.token", "*.accessToken", "*.refreshToken", "*.password", "*.secret",
       "*.resumeText", "*.answer", "*.transcript",
     ],
     censor: "[redacted]",
   },
-});
+  serializers: { err: (err: unknown) => describeError(err) },
+};
+
+/** JSON logs. Never pass resume text, answers, codes or tokens here; hiding fields is only a safety net. */
+export const logger = pino(logOptions);

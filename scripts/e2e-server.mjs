@@ -9,7 +9,7 @@ await Promise.all([
   cp(".next/static", `${root}/.next/static`, { recursive: true }),
   cp("assets", `${root}/assets`, { recursive: true }),
 ]);
-const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" } });
+const db = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: "wiredTiger" }, instanceOpts: [{ launchTimeout: 60_000 }] });
 const services = ["REDIS_URL", "ANTHROPIC_API_KEY", "S3_RESUME_BUCKET", "SES_FROM", "SMS_SENDER_ID", "TURNSTILE_SECRET", "CASHFREE_APP_ID", "CASHFREE_SECRET"];
 const app = spawn(process.execPath, ["server.js"], {
   cwd: root,

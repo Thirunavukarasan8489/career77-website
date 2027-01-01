@@ -21,6 +21,8 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   experimental: {
     agentFeedback: true,
+    // The proxy keeps a copy of every body in memory. Our routes accept 100 KB and forms 1 MB, so the default of 10 MB is not needed.
+    proxyClientMaxBodySize: "1mb",
   },
   turbopack: {
     rules: {

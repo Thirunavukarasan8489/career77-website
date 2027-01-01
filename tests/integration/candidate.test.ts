@@ -1,3 +1,4 @@
+import { readdir } from "node:fs/promises";
 import PDFDocument from "pdfkit";
 import { describe, expect, it, vi } from "vitest";
 import { Interview } from "@/db/models/interview";
@@ -6,6 +7,7 @@ import { Report } from "@/db/models/report";
 import { Resume } from "@/db/models/resume";
 import { ResumeVersion } from "@/db/models/resumeVersion";
 import { User } from "@/db/models/user";
+import { pdfExport } from "@/jobs/processors/pdfExport";
 import { recordConsent } from "@/server/candidate/consent";
 import { deleteAccount, exportData } from "@/server/candidate/service";
 import { getBalance, grant } from "@/server/credits/service";
@@ -80,6 +82,55 @@ describe("resume", () => {
   it("needs AI consent", async () => {
     const { id } = await makeUser();
     expect(await code(createUpload(id, { fileName: "cv.pdf", contentType: "application/pdf", size: 10 }))).toBe("AI_CONSENT_REQUIRED");
+  });
+});
+
+/** Names of the files that are really stored for this person. */
+const stored = (kind: "exports" | "resumes", userId: string) => readdir(`.data/storage/${kind}/${userId}`).catch(() => [] as string[]);
+
+describe("files that are left behind", () => {
+  async function exported() {
+    const { id } = await person();
+    await settled(id, await upload(id, await makePdf()));
+    const v = (await getVersion(id, (await listVersions(id))[0]!.id))!;
+    await makeExport(id, v.id);
+    return { id, v };
+  }
+  async function makeExport(id: string, versionId: string) {
+    await requestPdf(id, versionId);
+    await vi.waitFor(async () => expect((await getPdf(id, versionId)).status).toBe("ready"), { timeout: 10_000 });
+  }
+
+  it("removes the old PDF when the resume is edited", async () => {
+    const { id, v } = await exported();
+    expect(await stored("exports", id)).toHaveLength(1);
+    await decideSuggestion(id, v.id, v.suggestions[0]!.id, { action: "accept" });
+    expect(await stored("exports", id)).toHaveLength(0);
+    await makeExport(id, v.id);
+    await answerMissing(id, v.id, v.missing[0]!.id, "Monthly charts from 3 bank exports");
+    expect(await stored("exports", id)).toHaveLength(0);
+    await makeExport(id, v.id);
+    expect(await stored("exports", id)).toHaveLength(1);
+  });
+  it("keeps no PDF of an edit or an account that changed while it was made", async () => {
+    const { id, v } = await exported();
+    await decideSuggestion(id, v.id, v.suggestions[0]!.id, { action: "accept" });
+    await ResumeVersion.updateOne({ _id: v.id }, { $set: { pdf: { status: "processing", key: `exports/${id}/running.pdf` } } });
+    const job = pdfExport({ versionId: v.id });
+    await vi.waitFor(async () => expect(await stored("exports", id)).toHaveLength(1), { timeout: 10_000, interval: 1 }).catch(() => undefined);
+    await deleteAccount(id);
+    await job;
+    expect(await stored("exports", id)).toHaveLength(0);
+  });
+  it("removes every file with the account, also ones the database no longer knows", async () => {
+    const { id } = await exported();
+    await writeLocal(`exports/${id}/forgotten.pdf`, Buffer.from("old"));
+    await writeLocal(`resumes/${id}/forgotten.pdf`, Buffer.from("old"));
+    await writeLocal(`invoices/${id}/receipt.pdf`, Buffer.from("kept"));
+    await deleteAccount(id);
+    expect(await stored("exports", id)).toHaveLength(0);
+    expect(await stored("resumes", id)).toHaveLength(0);
+    expect(await readdir(`.data/storage/invoices/${id}`)).toEqual(["receipt.pdf"]);
   });
 });
 
