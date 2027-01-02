@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { shortDate } from "@/lib/utils";
 import type { ReportRow } from "@/modules/report/report.controller";
+import { candidatePath } from "@/lib/site";
 
 export function ReportList({ rows }: { rows: ReportRow[] }) {
   return (
     <ul className="grid gap-1">
       {rows.map((r) => (
         <li key={r.id}>
-          <Link href={`/reports/${r.id}`} className="-mx-1 grid grid-cols-[76px_1fr] items-center gap-x-1 gap-y-3 rounded-input px-2 py-3 hover:bg-surface sm:grid-cols-[76px_1fr_auto]">
+          <Link href={candidatePath(`/reports/${r.id}`)} className="-mx-1 grid grid-cols-[76px_1fr] items-center gap-x-1 gap-y-3 rounded-input px-2 py-3 hover:bg-surface sm:grid-cols-[76px_1fr_auto]">
             <span className="title text-[34px] leading-10 text-primary">{r.overall.toFixed(1)}</span>
             <span>
               <span className="block text-[16px] font-semibold leading-6 text-text">{r.type === "hr" ? "HR round practice" : r.role} · {r.mode === "voice" ? "Voice" : "Text"}</span>

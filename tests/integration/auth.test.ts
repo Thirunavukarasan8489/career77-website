@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { MemoryKv } from "@/config/redis";
 import { Session } from "@/modules/auth/session.model";
+import { User } from "@/modules/candidate/user.model";
+import { verifyOtp } from "@/modules/auth/auth.controller";
 import { checkCode, createChallenge, issueCode, type Challenge } from "@/modules/auth/otp";
 import { createSession, revokeAllSessions, rotateSession } from "@/modules/auth/session";
 import { readRefreshToken, signAccessToken, verifyAccessToken } from "@/modules/auth/tokens";
@@ -47,6 +49,26 @@ describe("one-time codes", () => {
     const kv = new MemoryKv();
     await kv.hit("k", 100);
     expect((await kv.hit("k", 9999)).ttl).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("the page after sign-in", () => {
+  const signIn = async (email: string, next?: string) => {
+    const c = { ...challenge(email), next };
+    const id = await createChallenge(c);
+    return (await verifyOtp(id, await issueCode(id, c), "test")).next;
+  };
+  it("is the portal page the visitor wanted", async () => {
+    await User.create({ name: "Asha", email: "next1@example.com", onboardedAt: new Date() });
+    expect(await signIn("next1@example.com", "/candidate/reports?page=2")).toBe("/candidate/reports?page=2");
+  });
+  it("is the start page when the address is not a portal page", async () => {
+    await User.create({ name: "Asha", email: "next2@example.com", onboardedAt: new Date() });
+    expect(await signIn("next2@example.com", "/reports")).toBe("/candidate/dashboard");
+  });
+  it("is onboarding for someone new", async () => {
+    await User.create({ name: "Asha", email: "next3@example.com" });
+    expect(await signIn("next3@example.com", "/candidate/reports")).toBe("/candidate/onboarding");
   });
 });
 

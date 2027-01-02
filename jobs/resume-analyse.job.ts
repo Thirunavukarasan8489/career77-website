@@ -6,6 +6,7 @@ import { notify } from "@/modules/notification/notification.controller";
 import { reviewResume } from "@/modules/resume/resume-review";
 import { overallScore, scoreSections } from "@/modules/resume/resume-score";
 import { roleSkills } from "@/modules/skill/target-roles";
+import { candidatePath } from "@/lib/site";
 
 export async function resumeAnalyse({ versionId }: { versionId: string }): Promise<void> {
   const v = await ResumeVersion.findById(versionId).lean<ResumeVersionDoc>();
@@ -14,7 +15,7 @@ export async function resumeAnalyse({ versionId }: { versionId: string }): Promi
     const review = await reviewResume(v.content, v.facts, v.targetRole);
     const score = overallScore(scoreSections(v.content, roleSkills(v.targetRole)));
     const res = await ResumeVersion.updateOne({ _id: v._id, status: "processing" }, { $set: { ...review, score, status: "ready" } });
-    if (res.modifiedCount) await notify(String(v.userId), `Resume version ${v.number} is ready. It scored ${score}.`, `/resume/${versionId}`);
+    if (res.modifiedCount) await notify(String(v.userId), `Resume version ${v.number} is ready. It scored ${score}.`, candidatePath(`/resume/${versionId}`));
   }
   await Resume.updateOne({ _id: v.resumeId, status: "processing" }, { $set: { status: "ready" } });
   if (v.reservationId) await settle(v.reservationId);
@@ -26,5 +27,5 @@ export async function failAnalyse({ versionId }: { versionId: string }): Promise
   if (!v) return;
   await Resume.updateOne({ _id: v.resumeId, status: "processing" }, { $set: { status: "failed", failure } });
   if (v.reservationId) await reverse(v.reservationId, "resume_analysis_failed");
-  await notify(String(v.userId), "We couldn't finish your resume review. Your credits are back.", "/resume");
+  await notify(String(v.userId), "We couldn't finish your resume review. Your credits are back.", candidatePath("/resume"));
 }

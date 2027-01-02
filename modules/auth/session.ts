@@ -12,6 +12,7 @@ import { AppError } from "@/utils/errors";
 import { sha256 } from "@/utils/ids";
 import { limitWrites } from "@/middleware/rate-limit";
 import { newRefreshToken, readRefreshToken, signAccessToken, verifyAccessToken } from "./tokens";
+import { candidatePath } from "@/lib/site";
 
 export type AuthSession = { userId: string; sessionId: string; user: UserDoc };
 export type Tokens = { access: string; refresh?: string };
@@ -41,10 +42,10 @@ export const getSession = cache(async (): Promise<AuthSession | null> => load((a
 export async function requirePage(opts: { onboarded?: boolean } = {}): Promise<AuthSession> {
   const session = await getSession();
   if (!session) {
-    const here = (await headers()).get("x-pathname") ?? "/dashboard";
+    const here = (await headers()).get("x-pathname") ?? candidatePath("/dashboard");
     redirect(`/api/v1/auth/refresh?next=${encodeURIComponent(here)}`);
   }
-  if (opts.onboarded !== false && !session.user.onboardedAt) redirect("/onboarding");
+  if (opts.onboarded !== false && !session.user.onboardedAt) redirect(candidatePath("/onboarding"));
   return session;
 }
 

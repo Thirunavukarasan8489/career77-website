@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CreditLedger } from "@/modules/credit/credit-ledger.model";
 import { Payment } from "@/modules/payment/payment.model";
+import { Plan } from "@/modules/subscription/plan.model";
 import { Subscription } from "@/modules/subscription/subscription.model";
 import { WebhookEvent } from "@/modules/payment/webhook-event.model";
 import { clearBalanceCache, getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/modules/credit/credit.controller";
-import { handleWebhook } from "@/modules/payment/payment.controller";
+import { handleWebhook, startOrder } from "@/modules/payment/payment.controller";
 import { getSubscription, renewDue, startFreePlan } from "@/modules/subscription/subscription.controller";
 import { code, makeUser, withDatabase } from "./helpers";
 
@@ -74,6 +75,23 @@ describe("payments", () => {
     await handleWebhook("e4", event("o2", 499, "FAILED"));
     expect(await getBalance(id)).toBe(0);
     expect((await Payment.findOne({ orderId: "o2" }).lean())?.status).toBe("pending");
+  });
+});
+
+describe("starting a payment", () => {
+  afterEach(async () => {
+    vi.unstubAllGlobals();
+    await Plan.deleteMany({});
+  });
+  it("sends the server's price, and brings the candidate back into the portal", async () => {
+    await Plan.create({ code: "sample", kind: "plan", name: "Sample", pricePaise: 19900, monthlyCredits: 10, features: [], active: true });
+    const { user } = await makeUser();
+    const cashfree = vi.fn(async (_url: string, init: RequestInit) => Response.json({ payment_session_id: "session", sent: init.body }));
+    vi.stubGlobal("fetch", cashfree);
+    const { orderId } = await startOrder(user, "sample", "9876543210");
+    const sent = JSON.parse(String(cashfree.mock.calls[0]![1].body));
+    expect(sent).toMatchObject({ order_id: orderId, order_amount: 199, order_currency: "INR" });
+    expect(sent.order_meta).toEqual({ return_url: `http://localhost:3000/candidate/billing/return?order=${orderId}`, notify_url: "http://localhost:3000/api/webhooks/cashfree" });
   });
 });
 

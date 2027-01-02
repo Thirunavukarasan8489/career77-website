@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { CheckIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 import { completeLessonAction, submitQuizAction, type QuizState } from "@/modules/roadmap/roadmap.actions";
+import { candidatePath } from "@/lib/site";
 
 type Props = { slug: string; title: string; summary: string; lessons: { title: string; body: string }[]; quiz: { q: string; options: string[] }[]; done: number[]; complete: boolean };
 
@@ -46,7 +47,7 @@ export function TrainingModule({ slug, title, summary, lessons, quiz, done: init
 
   return (
     <>
-      <Link href="/roadmap" className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"><span aria-hidden="true" className="mr-1.5">←</span>Roadmap</Link>
+      <Link href={candidatePath("/roadmap")} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline"><span aria-hidden="true" className="mr-1.5">←</span>Roadmap</Link>
       <h1 className="display mt-1 text-[clamp(36px,4.2vw,60px)] leading-none">{title}</h1>
       <p className="mt-3 max-w-[62ch] text-text-var">{summary}</p>
       <div className="mt-6 grid items-start gap-4 lg:grid-cols-[294px_1fr]">
@@ -95,7 +96,7 @@ export function TrainingModule({ slug, title, summary, lessons, quiz, done: init
                 {!scored && <Button size="lg" pending={pending} onClick={check}>{pending ? "Checking…" : "Check my answers"}</Button>}
                 {scored && !finished && scored.correct < scored.total && <Button size="lg" onClick={() => { setResult(null); setAnswers(quiz.map(() => null)); }}>Try again</Button>}
                 {scored && !finished && scored.correct === scored.total && <Notice kind="info">All right. Finish the other lessons to complete this module.</Notice>}
-                {scored && finished && <><Notice kind="success">Module complete.</Notice><ButtonLink href="/interviews/new" size="lg">Practise it in an interview</ButtonLink></>}
+                {scored && finished && <><Notice kind="success">Module complete.</Notice><ButtonLink href={candidatePath("/interviews/new")} size="lg">Practise it in an interview</ButtonLink></>}
               </div>
             </>
           )}

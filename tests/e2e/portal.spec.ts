@@ -11,7 +11,7 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   const email = `${name}-${Date.now()}@example.com`;
   await page.emulateMedia({ colorScheme: "light" });
 
-  await page.goto("/login?next=%2Fdashboard");
+  await page.goto("/login?next=%2Fcandidate%2Fdashboard");
   await page.getByRole("button", { name: "Send verification code" }).click();
   await expect(page.getByText("Enter your name.")).toBeVisible();
   await page.getByLabel("Full name").fill("Priya Kumar");
@@ -25,14 +25,14 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   await first.fill(code === "111111" ? "222222" : "111111");
   await expect(page.getByText(/4 tries left/)).toBeVisible();
   await first.pressSequentially(code);
-  await page.waitForURL("**/onboarding");
+  await page.waitForURL("**/candidate/onboarding");
   expect(await page.evaluate(() => document.cookie)).not.toMatch(/c77_(at|rt|otp)/);
   await page.getByLabel("Role you’re preparing for").fill("Frontend Developer");
   await page.getByText("Mid level").click();
   await shot(page, "onboarding", name);
   await page.getByRole("button", { name: /Continue/ }).click();
 
-  await page.waitForURL("**/resume");
+  await page.waitForURL("**/candidate/resume");
   await shot(page, "resume-empty", name);
   await page.getByLabel("Resume file").setInputFiles("tests/e2e/cv.pdf");
   await expect(page.getByRole("article", { name: "Resume preview" })).toBeVisible({ timeout: 60_000 });
@@ -48,10 +48,10 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   const [download] = await Promise.all([page.waitForEvent("download", { timeout: 45_000 }), page.getByRole("button", { name: "Export PDF" }).click()]);
   expect(await download.failure()).toBeNull();
 
-  await page.goto("/interviews/new");
+  await page.goto("/candidate/interviews/new");
   await shot(page, "interview-new", name);
   await page.getByRole("button", { name: "Start now" }).click();
-  await page.waitForURL("**/live");
+  await page.waitForURL("**/candidate/interviews/*/live");
   await expect(page.locator("h1")).toContainText("“");
   await shot(page, "live", name);
   await expectNoSideScroll(page);
@@ -61,7 +61,7 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
     await page.getByRole("button", { name: "Send answer" }).click();
     if (i < 5) await expect(page.locator("h1")).not.toHaveText(new RegExp(`^(…|${before?.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})$`));
   }
-  await page.waitForURL("**/reports/*", { timeout: 60_000 });
+  await page.waitForURL("**/candidate/reports/*", { timeout: 60_000 });
   await expect(page.getByText("A stronger sample answer")).toBeVisible();
   await shot(page, "report", name);
   await expectNoSideScroll(page);
@@ -69,17 +69,30 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   await expect(page.getByRole("link", { name: "See my roadmap" })).toBeVisible();
 
   for (const path of ["dashboard", "roadmap", "training", "training/error-handling", "interviews", "reports", "billing", "settings", "notifications"]) {
-    await page.goto(`/${path}`);
+    await page.goto(`/candidate/${path}`);
     await expect(page.locator("h1")).toHaveCount(1);
     await shot(page, path.replace("/", "-"), name);
     await expectNoSideScroll(page);
+    const links = await page.locator("a[href^='/']").evaluateAll((all) => all.map((a) => a.getAttribute("href") ?? ""));
+    expect(links.filter((href) => !/^\/(candidate\/|api\/v1\/)/.test(href)), `links on ${path} that leave the portal`).toEqual([]);
   }
 
-  await page.goto("/settings");
+  await page.goto("/candidate");
+  await expect(page).toHaveURL(/\/candidate\/dashboard$/);
+  const missing = await page.goto("/candidate/no-such-page");
+  expect(missing?.headers()["x-robots-tag"]).toContain("noindex"); // a streamed page has already answered 200
+  await expect(page.locator("h1")).toHaveText("We can’t find that page.");
+  await expect(page.getByRole("navigation", { name: "Portal" })).toBeVisible();
+  await expectNoSideScroll(page);
+  await shot(page, "portal-not-found", name);
+  await page.getByRole("link", { name: "Go to Home" }).click();
+  await expect(page).toHaveURL(/\/candidate\/dashboard$/);
+
+  await page.goto("/candidate/settings");
   await page.getByText("Dark", { exact: true }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   for (const path of ["dashboard", "resume", "settings", "billing"]) {
-    await page.goto(`/${path}`);
+    await page.goto(`/candidate/${path}`);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await shot(page, `${path}-dark`, name);
   }
@@ -87,14 +100,14 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   // An expired access cookie is renewed without the candidate noticing.
   const cookies = await context.cookies();
   await context.clearCookies({ name: /c77_at/ });
-  await page.goto("/reports");
-  await expect(page).toHaveURL(/\/reports$/);
+  await page.goto("/candidate/reports");
+  await expect(page).toHaveURL(/\/candidate\/reports$/);
   expect((await context.cookies()).find((c) => c.name.endsWith("c77_rt"))?.value).not.toBe(cookies.find((c) => c.name.endsWith("c77_rt"))?.value);
 
-  await page.goto("/settings");
+  await page.goto("/candidate/settings");
   await page.getByRole("button", { name: "Log out", exact: true }).click();
   await page.waitForURL((u) => u.pathname === "/");
-  await page.goto("/dashboard");
-  await expect(page).toHaveURL(/\/login\?next=%2Fdashboard/);
+  await page.goto("/candidate/dashboard");
+  await expect(page).toHaveURL(/\/login\?next=%2Fcandidate%2Fdashboard/);
   expect(problems).toEqual([]);
 });

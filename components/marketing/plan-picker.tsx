@@ -5,6 +5,7 @@ import { useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { cn, creditsLabel, rupees } from "@/lib/utils";
 import type { PublicPlan } from "@/modules/subscription/subscription.types";
+import { candidatePath } from "@/lib/site";
 
 const options = [
   { label: "Once a week", fit: "free" },
@@ -57,7 +58,7 @@ function PlanCard({ plan, best }: { plan: PublicPlan; best: boolean }) {
         {plan.features.map((f) => <li key={f}><span aria-hidden="true">✓ </span>{f}</li>)}
       </ul>
       <Link
-        href={free ? "/login" : `/login?next=${encodeURIComponent(`/billing?plan=${plan.code}`)}`}
+        href={free ? "/login" : `/login?next=${encodeURIComponent(candidatePath(`/billing?plan=${plan.code}`))}`}
         className={buttonClass(best ? "paper" : "ink", "lg", "mt-auto min-h-[54px] text-[16px]")}
       >
         {free ? "Start free" : `Choose ${plan.name}`}

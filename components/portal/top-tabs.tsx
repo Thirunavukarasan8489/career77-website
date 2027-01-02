@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { candidatePath } from "@/lib/site";
 
 const TABS = [
-  { href: "/dashboard", label: "Home" },
-  { href: "/resume", label: "Resume" },
-  { href: "/interviews", label: "Interviews" },
-  { href: "/reports", label: "Reports" },
-  { href: "/roadmap", label: "Roadmap", also: "/training" },
-  { href: "/settings", label: "Settings" },
+  { href: candidatePath("/dashboard"), label: "Home" },
+  { href: candidatePath("/resume"), label: "Resume" },
+  { href: candidatePath("/interviews"), label: "Interviews" },
+  { href: candidatePath("/reports"), label: "Reports" },
+  { href: candidatePath("/roadmap"), label: "Roadmap", also: candidatePath("/training") },
+  { href: candidatePath("/settings"), label: "Settings" },
 ];
 
 export function TopTabs() {

@@ -61,7 +61,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 | A | `CLAUDE.md`: rules and processes | Done |
 | S | Security problems that can't wait | Done |
 | B | Clean folders, no `server/` | Done |
-| 1 | Move the portal to `/candidate` | Open |
+| 1 | Move the portal to `/candidate` | Done |
 | 2 | Candidates, sign-in and consent | Open |
 | 3 | Plans and credits | Open |
 | 4 | Payments | Open |
@@ -134,7 +134,8 @@ Server Actions become Route Handlers in the step that changes their area: candid
 
 - Move the pages in `app/(portal)` into a folder `candidate`, for example `app/(portal)/candidate/(shell)/dashboard`. The address is then `/candidate/dashboard`.
 - `/candidate` alone goes to `/candidate/dashboard`. `/login` and `/verify` stay where they are, because they are public pages.
-- Put the prefix in one place in `lib/site.ts` and use it everywhere. `PORTAL_PREFIXES` is no longer needed.
+- Put the prefix in one place, `candidatePath()` in `lib/site.ts`, and use it everywhere. Everything under `/candidate` is protected, so a new page is protected too.
+- An unknown address in the portal shows a "not found" page with the portal's menu.
 
 | Change | Where |
 |---|---|
@@ -352,13 +353,15 @@ Baseline of 1 January 2027, on a developer's computer with a slowed phone (1.6 M
 | JavaScript, gzipped: contact, login | 181 to 182 KB | 120 KB |
 | 20 visitors at once, home and pricing (p95) | 118 to 172 ms | |
 
+Also fix: the portal's error page (`app/(portal)/candidate/(shell)/error.tsx`) puts a second `<main>` and a second logo inside the page.
+
 **Done when** every target is met, or the user has accepted the ones that are not.
 
 ### 9. Launch
 
 - `SITE_URL` and `NEXT_PUBLIC_SITE_URL` are `https://career77.in`. `www.career77.in` leads there.
 - `LIVE_HOSTS` in `config/env.ts` still names the Vercel address. Enter `career77.in` and `www.career77.in`, without `https://`, so demo mode can never run there.
-- A demo host uses secrets that are written in the code. Give it its own database with invented data, never the real one.
+- A demo host needs its own four secrets and its own database with invented data, never the real one.
 - The worker (`npm run worker`) needs a server that runs all the time, and Redis. Vercel doesn't run it.
 - Secrets are new and different from those of the admin panel.
 - Never set `Domain=.career77.in` on a cookie. The admin panel is on the same domain and must not receive it.

@@ -3,7 +3,7 @@ import type { z } from "zod";
 import { isDuplicateKey } from "@/config/database";
 import { User, type UserDoc } from "@/modules/candidate/user.model";
 import { clientEnv } from "@/lib/env.client";
-import { safeNext } from "@/lib/site";
+import { candidatePath, safeNext } from "@/lib/site";
 import { audit } from "@/modules/audit-log/audit-log.controller";
 import { recordConsent } from "@/modules/candidate/consent";
 import { sendEmail, sendSms } from "@/utils/email";
@@ -66,7 +66,7 @@ export async function verifyOtp(challengeId: string | undefined, code: string, d
   const user = await findOrCreate(c);
   const tokens = await createSession(user, device);
   await audit("auth.login", String(user._id), { channel: c.channel });
-  return { tokens, next: user.onboardedAt ? safeNext(c.next) : "/onboarding" };
+  return { tokens, next: user.onboardedAt ? safeNext(c.next) : candidatePath("/onboarding") };
 }
 
 async function findOrCreate(c: Challenge): Promise<UserDoc> {

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api-client";
+import { candidatePath } from "@/lib/site";
 
 /** Asks for the status every two seconds until the review is finished. */
 export function WaitForResume({ id, onFailed }: { id: string; onFailed?: (message: string) => void }) {
@@ -15,7 +16,7 @@ export function WaitForResume({ id, onFailed }: { id: string; onFailed?: (messag
       if (stop) return;
       const res = await api<{ status: string; failure: string | null }>(`/resumes/${id}`).catch(() => null);
       if (stop) return;
-      if (res?.status === "ready") return router.push("/resume"), router.refresh();
+      if (res?.status === "ready") return router.push(candidatePath("/resume")), router.refresh();
       if (res?.status === "failed") {
         if (onFailed) onFailed(`${res.failure ?? "We couldn't read your resume."} Your credits are back.`);
         else router.refresh();

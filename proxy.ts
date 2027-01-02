@@ -2,10 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
 import { buildCsp } from "@/lib/csp";
 import { isProduction } from "@/config/env";
-import { PORTAL_PREFIXES } from "@/lib/site";
+import { candidatePath, isCandidatePath } from "@/lib/site";
 import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";
 
-const PORTAL = new RegExp(`^/(${PORTAL_PREFIXES.join("|")})(/|$)`);
 const AUTH = /^\/(login|verify)(\/|$)/;
 
 /** A first filter only. Every page, action and API route checks the session again on the server. */
@@ -13,7 +12,7 @@ export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (/^\/(api\/)?admin(\/|$)/i.test(pathname)) return new NextResponse(null, { status: 404 });
 
-  const portal = PORTAL.test(pathname);
+  const portal = isCandidatePath(pathname);
   const hasRefresh = req.cookies.has(REFRESH_COOKIE);
   const go = (path: string) => {
     const url = req.nextUrl.clone();
@@ -21,13 +20,14 @@ export function proxy(req: NextRequest) {
     url.search = "";
     return url;
   };
+  if (pathname === candidatePath()) return NextResponse.redirect(go(candidatePath("/dashboard")));
   // Only page loads are redirected. A Server Action POST answers for itself.
   if (portal && req.method === "GET" && !req.cookies.has(ACCESS_COOKIE)) {
     const url = go(hasRefresh ? "/api/v1/auth/refresh" : "/login");
     url.searchParams.set("next", pathname + search);
     return NextResponse.redirect(url);
   }
-  if (pathname === "/login" && req.method === "GET" && hasRefresh) return NextResponse.redirect(go("/dashboard"));
+  if (pathname === "/login" && req.method === "GET" && hasRefresh) return NextResponse.redirect(go(candidatePath("/dashboard")));
 
   const nonce = portal || pathname === "/verify" ? Buffer.from(crypto.randomUUID()).toString("base64") : null;
   const csp = buildCsp(nonce);

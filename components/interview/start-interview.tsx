@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { api, errorText } from "@/lib/api-client";
 import { LEVELS } from "@/modules/candidate/candidate.schema";
+import { candidatePath } from "@/lib/site";
 
 type Mode = "text" | "voice";
 type Props = {
@@ -38,7 +39,7 @@ export function StartInterview(p: Props) {
     setError("");
     try {
       const { id } = await api<{ id: string }>("/interviews", { method: "POST", body, idempotencyKey: attempt.current.key });
-      window.location.assign(`/interviews/${id}/live`);
+      window.location.assign(candidatePath(`/interviews/${id}/live`));
     } catch (err) {
       setError(errorText(err));
       setPending(false);
@@ -54,7 +55,7 @@ export function StartInterview(p: Props) {
         <ChoiceChips name="type" legend="Session" value={type} onChange={setType} options={[{ value: "full", label: "Full interview · 6 rounds · 30 min" }, { value: "hr", label: "HR practice · 2 rounds · 12 min" }]} />
         <div>
           <ChoiceChips name="mode" legend="How you answer" value={mode} onChange={(v) => setMode(v as Mode)} options={[{ value: "text", label: "Text" }, { value: "voice", label: p.voice === "soon" ? "Voice · coming soon" : p.voice === "plan" ? "Voice · Plus and Pro" : "Voice", disabled: p.voice !== "open" }]} />
-          {p.voice === "plan" && <p className="mt-2 text-[14px] text-text-var">Voice is part of Plus and Pro. <Link href="/billing" className="font-semibold text-primary underline underline-offset-2">See plans</Link></p>}
+          {p.voice === "plan" && <p className="mt-2 text-[14px] text-text-var">Voice is part of Plus and Pro. <Link href={candidatePath("/billing")} className="font-semibold text-primary underline underline-offset-2">See plans</Link></p>}
         </div>
       </Card>
       <Card tone="ink" as="aside" className="rounded-hero p-7">
@@ -65,8 +66,8 @@ export function StartInterview(p: Props) {
           <li>Credits come back if we can’t write your report, or if you leave before answering.</li>
           <li>Scores are learning indicators, not hiring predictions.</li>
         </ul>
-        {!p.aiConsent && <p className="mt-4 text-[15px] leading-6">AI processing is off. <Link href="/settings" className="font-bold text-teal underline underline-offset-4">Turn it on in Settings</Link> to start.</p>}
-        {short && <p className="mt-4 text-[15px] leading-6">You need {cost! - p.credits} more credits. <Link href="/billing" className="font-bold text-teal underline underline-offset-4">Top up</Link></p>}
+        {!p.aiConsent && <p className="mt-4 text-[15px] leading-6">AI processing is off. <Link href={candidatePath("/settings")} className="font-bold text-teal underline underline-offset-4">Turn it on in Settings</Link> to start.</p>}
+        {short && <p className="mt-4 text-[15px] leading-6">You need {cost! - p.credits} more credits. <Link href={candidatePath("/billing")} className="font-bold text-teal underline underline-offset-4">Top up</Link></p>}
         <Button type="submit" size="lg" variant="paper" pending={pending} disabled={!p.aiConsent || short || cost === null} className="mt-6 w-full">{pending ? "Starting…" : "Start now"}</Button>
       </Card>
       {error && <Notice kind="error" className="lg:col-span-2">{error}</Notice>}

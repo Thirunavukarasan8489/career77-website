@@ -30,15 +30,19 @@ for (const [name, path] of Object.entries(PAGES)) {
 
 test("closed doors", async ({ request }, info) => {
   test.skip(info.project.name !== "desktop");
-  for (const path of ["/admin", "/api/admin/users", "/.env", "/.git/config", "/package.json", "/next.config.ts", "/no-such-page"]) expect((await request.get(path)).status(), path).toBe(404);
-  const gate = await request.get("/dashboard", { maxRedirects: 0 });
-  expect(gate.status()).toBe(307);
-  expect(gate.headers().location).toContain("/login?next=%2Fdashboard");
+  for (const path of ["/admin", "/api/admin/users", "/.env", "/.git/config", "/package.json", "/next.config.ts", "/no-such-page", "/candidates", "/dashboard", "/settings"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/candidate/dashboard", "/candidate/reports?page=2", "/candidate/no-such-page"]) {
+    const gate = await request.get(path, { maxRedirects: 0 });
+    expect(gate.status(), path).toBe(307);
+    expect(gate.headers().location, path).toContain(`/login?next=${encodeURIComponent(path)}`);
+  }
   expect((await request.get("/api/v1/me")).status()).toBe(401);
   expect((await request.post("/api/v1/auth/otp/send", { data: { mode: "login", identifier: "a@example.com" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
   expect((await request.post("/api/webhooks/cashfree", { data: "{}" })).status()).toBe(401);
   const foreign = await request.get("/api/v1/me", { headers: { origin: "https://evil.example" } });
   expect(foreign.headers()["access-control-allow-origin"]).toBeUndefined();
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /candidate");
+  expect(await (await request.get("/sitemap.xml")).text()).not.toMatch(/candidate|login/);
   const home = await request.get("/");
   expect(home.headers()["content-security-policy"]).toContain("frame-ancestors 'none'");
   expect(home.headers()["x-powered-by"]).toBeUndefined();

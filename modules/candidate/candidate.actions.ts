@@ -10,13 +10,14 @@ import { formObject, runAction } from "@/middleware/action-wrapper";
 import { recordConsent } from "./consent";
 import { consentSchema, deleteSchema, onboardingSchema, profileSchema } from "./candidate.schema";
 import { deleteAccount, finishOnboarding, updateProfile } from "./candidate.controller";
+import { candidatePath } from "@/lib/site";
 
 export async function onboardingAction(_prev: ActionState, fd: FormData): Promise<ActionState> {
   const values = formObject(fd);
   return runAction(async () => {
     const { userId } = await requireAction();
     await finishOnboarding(userId, onboardingSchema.parse(values));
-    redirect("/resume");
+    redirect(candidatePath("/resume"));
   }, values);
 }
 
@@ -25,7 +26,7 @@ export async function profileAction(_prev: ActionState, fd: FormData): Promise<A
   return runAction(async () => {
     const { userId } = await requireAction();
     await updateProfile(userId, profileSchema.parse(values));
-    revalidatePath("/settings");
+    revalidatePath(candidatePath("/settings"));
     return { ok: true, message: "Saved." };
   }, values);
 }
@@ -35,7 +36,7 @@ export async function consentAction(kind: "ai_processing" | "voice_recording", g
     const { userId } = await requireAction();
     const v = consentSchema.parse({ kind, granted });
     await recordConsent(userId, v.kind, v.granted, "settings");
-    revalidatePath("/settings");
+    revalidatePath(candidatePath("/settings"));
     return { ok: true, message: "Saved." };
   });
 }

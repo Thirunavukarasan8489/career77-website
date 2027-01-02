@@ -17,6 +17,7 @@ import { downloadUrl } from "@/utils/storage";
 import { getPlan } from "@/modules/subscription/plans";
 import { activatePlan } from "@/modules/subscription/subscription.controller";
 import { createOrder, fetchOrder } from "./cashfree";
+import { candidatePath } from "@/lib/site";
 
 /** The price comes from the plan on the server. The browser only says which plan. */
 export async function startOrder(user: UserDoc, planCode: string, phone?: string) {
@@ -32,7 +33,7 @@ export async function startOrder(user: UserDoc, planCode: string, phone?: string
   try {
     const order = await createOrder({
       orderId, amountPaise: plan.pricePaise, userId, phone: contact, email: user.email, name: user.name,
-      returnUrl: `${env.SITE_URL}/billing/return?order=${orderId}`,
+      returnUrl: `${env.SITE_URL}${candidatePath(`/billing/return?order=${orderId}`)}`,
       notifyUrl: `${env.SITE_URL}/api/webhooks/cashfree`,
     });
     await Payment.updateOne({ orderId }, { $set: { paymentSessionId: order.payment_session_id } });
@@ -99,7 +100,7 @@ export async function markPaid(orderId: string, paid: { amount: number; currency
   if (!done) return false;
   await clearBalanceCache(done.userId);
   await audit("payment.paid", done.userId, { orderId });
-  await notify(done.userId, `Payment received. ${done.planName} is active.`, "/billing");
+  await notify(done.userId, `Payment received. ${done.planName} is active.`, candidatePath("/billing"));
   await enqueue("invoice", { orderId });
   return true;
 }

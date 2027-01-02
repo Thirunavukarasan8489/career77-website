@@ -16,12 +16,8 @@ import { overallScore, scoreSections } from "@/modules/resume/resume-score";
 import { addMonth } from "@/modules/subscription/subscription.controller";
 
 describe("safeNext", () => {
-  it("keeps relative paths", () => expect(safeNext("/reports/1?a=b")).toBe("/reports/1?a=b"));
-  it.each(["https://evil.example", "//evil.example", "/\\evil.example", "/\tevil", "/%09/evil/..//evil.example/", "javascript:alert(1)", "/api/v1/auth/refresh", "", null])("rejects %j", (v) => {
-    const out = safeNext(v);
-    expect(new URL(out, "http://site.test").host).toBe("site.test");
-    expect(out.startsWith("//") || out.startsWith("/api/")).toBe(false);
-  });
+  it("keeps portal pages", () => expect(safeNext("/candidate/reports/1?a=b")).toBe("/candidate/reports/1?a=b"));
+  it.each(["https://evil.example", "//evil.example", "/\\evil.example", "/\tevil", "/%09/evil/..//evil.example/", "javascript:alert(1)", "/api/v1/auth/refresh", "/candidate/../api/v1/auth/refresh", "/candidate/%2e%2e/login", "/candidates", "/dashboard", "/", "", null])("rejects %j", (v) => expect(safeNext(v)).toBe("/candidate/dashboard"));
 });
 
 describe("fact guard", () => {

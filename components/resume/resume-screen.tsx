@@ -7,6 +7,7 @@ import { ROLES } from "@/modules/skill/target-roles";
 import { findCost } from "@/modules/subscription/plans";
 import { ResumeGuide } from "./resume-guide";
 import { RefreshUntilReady, ResumeTools } from "./resume-tools";
+import { candidatePath } from "@/lib/site";
 
 export async function ResumeScreen({ userId, resume }: { userId: string; resume: ResumeView }) {
   const [versions, cost] = await Promise.all([listVersions(userId), findCost("resume_analysis")]);
@@ -19,7 +20,7 @@ export async function ResumeScreen({ userId, resume }: { userId: string; resume:
         action={<ResumeTools versionId={resume.id} versions={options} roles={ROLES.map((r) => r.name)} formKey={crypto.randomUUID()} maxMb={env.RESUME_MAX_MB} cost={cost} />}
       />
       {resume.status === "processing" && <RefreshUntilReady />}
-      {resume.status === "failed" && <EmptyState title="We couldn’t finish this review" action={<ButtonLink href="/resume">Go to your latest version</ButtonLink>}>{resume.failure} Your credits are back.</EmptyState>}
+      {resume.status === "failed" && <EmptyState title="We couldn’t finish this review" action={<ButtonLink href={candidatePath("/resume")}>Go to your latest version</ButtonLink>}>{resume.failure} Your credits are back.</EmptyState>}
       {ready && <SampleNote source={resume.source} />}
       {ready && <ResumeGuide key={resume.id} resume={resume} />}
     </>

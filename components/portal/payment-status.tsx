@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { ButtonLink } from "@/components/ui/button";
 import { api, ApiError } from "@/lib/api-client";
+import { candidatePath } from "@/lib/site";
 
 type State = "checking" | "paid" | "failed" | "slow" | "unknown";
 const COPY: Record<State, [title: string, text: string]> = {
@@ -48,7 +49,7 @@ export function PaymentStatus({ orderId }: { orderId: string | null }) {
         <p className="mt-4 text-[17px] text-text-var">{text}</p>
       </div>
       <div className="mt-8 flex justify-center gap-2">
-        {state === "paid" ? <ButtonLink href="/dashboard" size="lg">Go to Home</ButtonLink> : <ButtonLink href="/billing" size="lg" variant="outline">Open Billing</ButtonLink>}
+        {state === "paid" ? <ButtonLink href={candidatePath("/dashboard")} size="lg">Go to Home</ButtonLink> : <ButtonLink href={candidatePath("/billing")} size="lg" variant="outline">Open Billing</ButtonLink>}
       </div>
     </div>
   );

@@ -44,7 +44,8 @@ Services without a real value are replaced by a local stand-in. None of these ex
 
 | Folder | Contents |
 |---|---|
-| `app/(marketing)`, `app/(auth)`, `app/(portal)` | Pages |
+| `app/(marketing)`, `app/(auth)` | Website and sign-in |
+| `app/(portal)/candidate` | Candidate portal under `/candidate`. Write links to it with `candidatePath()` from `lib/site.ts` |
 | `app/api` | REST API (`/api/v1`), Cashfree webhook, health check |
 | `components` | Interface parts |
 | `content` | Plans, questions, roles, training, FAQ and legal text |

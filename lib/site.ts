@@ -13,27 +13,22 @@ export const NAV_LINKS = [
   { href: "/contact", label: "Contact" },
 ] as const;
 
-export const PORTAL_PREFIXES = [
-  "dashboard",
-  "resume",
-  "interviews",
-  "reports",
-  "roadmap",
-  "training",
-  "billing",
-  "settings",
-  "notifications",
-  "onboarding",
-] as const;
+/** The candidate portal lives under this address. Write it nowhere else. */
+const CANDIDATE_ROOT = "/candidate";
 
-/** Only same-site relative paths may be used as a redirect target. */
-export function safeNext(next: string | null | undefined, fallback = "/dashboard"): string {
+/** Every link to a portal page goes through here. Example: candidatePath("/reports") gives "/candidate/reports". */
+export const candidatePath = (path: `/${string}` | "" = "") => `${CANDIDATE_ROOT}${path}`;
+
+export const isCandidatePath = (pathname: string) => pathname === CANDIDATE_ROOT || pathname.startsWith(`${CANDIDATE_ROOT}/`);
+
+/** Where to go after sign-in. Only pages of the portal are allowed, never another site or an API address. */
+export function safeNext(next: string | null | undefined, fallback = candidatePath("/dashboard")): string {
   if (!next || next.length > 512) return fallback;
   if (!next.startsWith("/") || next.startsWith("//") || next.includes("\\")) return fallback;
   for (const ch of next) if (ch.charCodeAt(0) < 32) return fallback;
   try {
     const u = new URL(next, "http://internal.invalid");
-    if (u.host !== "internal.invalid" || u.pathname.startsWith("//") || u.pathname.startsWith("/api/")) return fallback;
+    if (u.host !== "internal.invalid" || !isCandidatePath(u.pathname)) return fallback;
     return u.pathname + u.search + u.hash;
   } catch {
     return fallback;

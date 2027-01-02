@@ -10,6 +10,7 @@ import { api, apiRaw, errorText } from "@/lib/api-client";
 import { readEvents } from "@/lib/sse";
 import { cn } from "@/lib/utils";
 import type { InterviewView } from "@/modules/interview/interview.controller";
+import { candidatePath } from "@/lib/site";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const pill = "flex min-h-11 items-center rounded-chip px-4 text-[14px] leading-5";
@@ -56,8 +57,8 @@ export function LiveInterview({ initial }: { initial: InterviewView }) {
   const show = useCallback((v: InterviewView) => {
     setView(v);
     setLeft(v.remainingSec);
-    if (v.reportId) router.push(`/reports/${v.reportId}`);
-    else if (v.status === "cancelled" || v.status === "failed") router.push("/interviews");
+    if (v.reportId) router.push(candidatePath(`/reports/${v.reportId}`));
+    else if (v.status === "cancelled" || v.status === "failed") router.push(candidatePath("/interviews"));
   }, [router]);
 
   const end = useCallback(async () => {

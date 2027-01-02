@@ -95,7 +95,7 @@ describe("limit for changes", () => {
     const { id, access } = await signIn();
     jar.set(ACCESS_COOKIE, access);
     for (let i = 0; i < 60; i++) await markNotificationsRead();
-    await Notification.create({ userId: id, text: "New", href: "/reports" });
+    await Notification.create({ userId: id, text: "New", href: "/candidate/reports" });
     await markNotificationsRead();
     expect(await Notification.countDocuments({ userId: id, readAt: null })).toBe(1);
     const fd = new FormData();

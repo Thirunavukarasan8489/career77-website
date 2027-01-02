@@ -6,18 +6,19 @@ import { useState } from "react";
 import { ChartIcon, DocIcon, HomeIcon, MicIcon, MoreIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { candidatePath } from "@/lib/site";
 
 const TABS = [
-  { href: "/dashboard", label: "Home", Icon: HomeIcon },
-  { href: "/resume", label: "Resume", Icon: DocIcon },
-  { href: "/interviews", label: "Interviews", Icon: MicIcon },
-  { href: "/reports", label: "Reports", Icon: ChartIcon },
+  { href: candidatePath("/dashboard"), label: "Home", Icon: HomeIcon },
+  { href: candidatePath("/resume"), label: "Resume", Icon: DocIcon },
+  { href: candidatePath("/interviews"), label: "Interviews", Icon: MicIcon },
+  { href: candidatePath("/reports"), label: "Reports", Icon: ChartIcon },
 ];
 const MORE = [
-  { href: "/roadmap", label: "Roadmap" },
-  { href: "/training", label: "Training" },
-  { href: "/billing", label: "Billing" },
-  { href: "/settings", label: "Settings" },
+  { href: candidatePath("/roadmap"), label: "Roadmap" },
+  { href: candidatePath("/training"), label: "Training" },
+  { href: candidatePath("/billing"), label: "Billing" },
+  { href: candidatePath("/settings"), label: "Settings" },
 ];
 const item = "flex h-14 w-full flex-col items-center justify-center gap-0.5 text-[12px] font-semibold leading-4";
 

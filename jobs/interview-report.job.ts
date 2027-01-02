@@ -9,6 +9,7 @@ import { buildReport } from "@/modules/interview/interview-report";
 import { notify } from "@/modules/notification/notification.controller";
 import { reportReadyEmail } from "@/modules/notification/message-templates";
 import { enqueue } from "./queue";
+import { candidatePath } from "@/lib/site";
 
 export async function interviewReport({ interviewId }: { interviewId: string }): Promise<void> {
   const i = await Interview.findById(interviewId).lean<InterviewDoc>();
@@ -28,7 +29,7 @@ export async function interviewReport({ interviewId }: { interviewId: string }):
   const res = await Interview.updateOne({ _id: i._id, status: "processing" }, { $set: { status: "complete", reportId } });
   if (!res.modifiedCount) return;
 
-  const href = `/reports/${String(reportId)}`;
+  const href = candidatePath(`/reports/${String(reportId)}`);
   await notify(String(i.userId), `Your ${i.role} report is ready.`, href);
   const user = await User.findById(i.userId).select("email name").lean();
   if (user?.email) await enqueue("email", { to: user.email, ...reportReadyEmail(user.name, i.role, `${env.SITE_URL}${href}`) });
@@ -38,5 +39,5 @@ export async function failReport({ interviewId }: { interviewId: string }): Prom
   const i = await Interview.findOneAndUpdate({ _id: interviewId, status: "processing" }, { $set: { status: "failed" } }).lean<InterviewDoc>();
   if (!i) return;
   await reverse(i.reservationId, "report_failed");
-  await notify(String(i.userId), `We couldn't write your ${i.role} report. Your credits are back.`, "/interviews");
+  await notify(String(i.userId), `We couldn't write your ${i.role} report. Your credits are back.`, candidatePath("/interviews"));
 }

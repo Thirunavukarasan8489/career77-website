@@ -9,6 +9,7 @@ import { parseResume } from "@/modules/resume/resume-parser";
 import { addVersion } from "@/modules/resume/resume.controller";
 import { readObject } from "@/utils/storage";
 import { enqueue } from "./queue";
+import { candidatePath } from "@/lib/site";
 
 export async function resumeParse({ resumeId }: { resumeId: string }): Promise<void> {
   const doc = await Resume.findById(resumeId).lean<ResumeDoc>();
@@ -38,5 +39,5 @@ export async function failParse({ resumeId }: { resumeId: string }, err: unknown
   const doc = await Resume.findOneAndUpdate({ _id: resumeId, status: "processing" }, { $set: { status: "failed", failure } }).lean<ResumeDoc>();
   if (!doc) return;
   if (doc.reservationId) await reverse(doc.reservationId, "resume_parse_failed");
-  await notify(String(doc.userId), "We couldn't read your resume. Your credits are back.", "/resume");
+  await notify(String(doc.userId), "We couldn't read your resume. Your credits are back.", candidatePath("/resume"));
 }

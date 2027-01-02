@@ -9,6 +9,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { api, errorText } from "@/lib/api-client";
 import { tailorAction } from "@/modules/resume/resume.actions";
 import { UploadResume } from "./upload-resume";
+import { candidatePath } from "@/lib/site";
 
 type Pdf = { status: "none" | "processing" | "ready" | "failed"; url?: string; message?: string | null };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -40,7 +41,7 @@ export function ResumeTools({ versionId, versions, roles, formKey, maxMb, cost }
   return (
     <div className="grid justify-items-start gap-2 sm:justify-items-end">
       <div className="flex flex-wrap items-center gap-2">
-        <select aria-label="Resume version" value={versionId} onChange={(e) => router.push(`/resume/${e.target.value}`)} className="h-12 max-w-[302px] cursor-pointer truncate rounded-chip bg-card px-5 text-[15px] font-semibold text-text shadow-card">
+        <select aria-label="Resume version" value={versionId} onChange={(e) => router.push(candidatePath(`/resume/${e.target.value}`))} className="h-12 max-w-[302px] cursor-pointer truncate rounded-chip bg-card px-5 text-[15px] font-semibold text-text shadow-card">
           {versions.map((v) => <option key={v.id} value={v.id}>v{v.number} · {v.label}</option>)}
         </select>
         <Button className="min-h-12" pending={busy} onClick={exportPdf}>{busy ? "Making PDF…" : "Export PDF"}</Button>
