@@ -230,6 +230,8 @@ The admin panel is the only place where plans and prices are made. This app only
 
 ### 4. Payments
 
+The plan for this step is in `docs/step-4-plan.md`.
+
 | Now | Becomes |
 |---|---|
 | `payments` | `paymentOrders` |
