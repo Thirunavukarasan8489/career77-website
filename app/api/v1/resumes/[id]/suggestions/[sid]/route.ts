@@ -4,5 +4,5 @@ import { route } from "@/middleware/request-wrapper";
 
 /** Here `id` is a resume version. */
 export const POST = route({ auth: "required", body: suggestionSchema }, ({ session, params, body }) =>
-  decideSuggestion(session.userId, params.id ?? "", params.sid ?? "", body),
+  decideSuggestion(session.candidateId, params.id ?? "", params.sid ?? "", body),
 );

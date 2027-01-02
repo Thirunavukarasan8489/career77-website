@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Interviews" };
 const STATUS = { live: "In progress", processing: "Writing report", complete: "Report ready", failed: "Report failed, credits returned", cancelled: "Ended early, no charge" } as const;
 
 export default async function InterviewsPage() {
-  const { userId } = await requirePage();
-  const rows = await listInterviews(userId);
+  const { candidateId } = await requirePage();
+  const rows = await listInterviews(candidateId);
   return (
     <>
       <PageHead title="Interviews" action={rows.length > 0 && <ButtonLink href={candidatePath("/interviews/new")} size="lg">Start an interview</ButtonLink>} />

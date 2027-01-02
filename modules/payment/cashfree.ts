@@ -28,14 +28,14 @@ async function call<T>(path: string, init: { method: "GET" | "POST"; body?: unkn
   return (await res.json()) as T;
 }
 
-export function createOrder(o: { orderId: string; amountPaise: number; userId: string; phone: string; email?: string; name: string; returnUrl: string; notifyUrl: string }) {
+export function createOrder(o: { orderId: string; amountPaise: number; candidateId: string; phone: string; email?: string; name: string; returnUrl: string; notifyUrl: string }) {
   return call<GatewayOrder>("/orders", {
     method: "POST",
     body: {
       order_id: o.orderId,
       order_amount: o.amountPaise / 100,
       order_currency: "INR",
-      customer_details: { customer_id: o.userId, customer_phone: o.phone, customer_email: o.email, customer_name: o.name },
+      customer_details: { customer_id: o.candidateId, customer_phone: o.phone, customer_email: o.email, customer_name: o.name },
       order_meta: { return_url: o.returnUrl, notify_url: o.notifyUrl },
     },
   });

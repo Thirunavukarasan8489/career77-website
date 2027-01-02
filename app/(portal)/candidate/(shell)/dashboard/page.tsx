@@ -14,9 +14,9 @@ import { candidatePath } from "@/lib/site";
 export const metadata: Metadata = { title: "Home" };
 
 export default async function DashboardPage() {
-  const { user } = await requirePage();
-  const d = await getDashboard(user);
-  const first = user.name.split(/\s+/)[0];
+  const { candidate } = await requirePage();
+  const d = await getDashboard(candidate);
+  const first = candidate.name.split(/\s+/)[0];
 
   return (
     <div className="grid gap-4 lg:grid-cols-12">
@@ -65,7 +65,7 @@ export default async function DashboardPage() {
       <Card as="section" aria-labelledby="skills" className="rounded-hero p-7 lg:col-span-5">
         <div className="flex items-baseline justify-between gap-4">
           <h2 id="skills" className="title text-[23px]">Skill progress</h2>
-          <span className="text-right text-[14px] text-text-var">{user.targetRole}</span>
+          <span className="text-right text-[14px] text-text-var">{candidate.targetRoleName}</span>
         </div>
         {d.skills.length ? (
           <div className="mt-2.5 grid gap-[14px]">{d.skills.map((s) => <SkillBar key={s.name} name={s.name} value={s.value} />)}</div>

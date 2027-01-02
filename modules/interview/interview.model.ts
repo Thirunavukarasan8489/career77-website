@@ -17,7 +17,7 @@ export interface Turn {
 export type InterviewStatus = "live" | "processing" | "complete" | "failed" | "cancelled";
 export interface InterviewDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   role: string;
   level: "fresher" | "mid" | "senior";
   mode: "text" | "voice";
@@ -39,7 +39,7 @@ export interface InterviewDoc {
 
 const schema = new Schema<InterviewDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     role: { type: String, required: true },
     level: { type: String, required: true },
     mode: { type: String, enum: ["text", "voice"], required: true },
@@ -59,7 +59,7 @@ const schema = new Schema<InterviewDoc>(
   },
   { timestamps: true, collection: "interviews" },
 );
-schema.index({ userId: 1, createdAt: -1 });
+schema.index({ candidateId: 1, createdAt: -1 });
 schema.index({ status: 1, startedAt: 1 });
 schema.index({ reservationId: 1 }, { unique: true });
 

@@ -10,8 +10,8 @@ import { candidatePath } from "@/lib/site";
 
 export async function setCancelAction(cancel: boolean): Promise<ActionState> {
   return runAction(async () => {
-    const { userId } = await requireAction();
-    await setCancel(userId, z.boolean().parse(cancel));
+    const { candidateId } = await requireAction();
+    await setCancel(candidateId, z.boolean().parse(cancel));
     revalidatePath(candidatePath("/billing"));
     return { ok: true };
   });

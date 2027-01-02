@@ -62,7 +62,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 | S | Security problems that can't wait | Done |
 | B | Clean folders, no `server/` | Done |
 | 1 | Move the portal to `/candidate` | Done |
-| 2 | Candidates, sign-in and consent | Open |
+| 2 | Candidates, sign-in and consent | Done |
 | 3 | Plans and credits | Open |
 | 4 | Payments | Open |
 | 5 | Resumes, interviews, roles and skills | Open |
@@ -171,6 +171,19 @@ Server Actions become Route Handlers in the step that changes their area: candid
 - An admin can add a candidate. When this person signs in for the first time, use that account, confirm the email and ask for consent. Don't give the sign-up credits again.
 - Update `lastActiveAt`, at most once an hour.
 - Keep `NEXT_PUBLIC_SMS_LOGIN` off. An account needs an email, and SMS codes need a separate estimate.
+- The account, its consents and its free credits are saved in one transaction.
+- "AI processing" is off until the candidate turns it on, at sign-up, in onboarding or in Settings. Resume reviews and interviews need it.
+- The page for a suspended account is `/candidate/on-hold`. It also shows when `status` is `deletion_requested`.
+
+Limits for sign-in:
+
+| What | Limit |
+|---|---|
+| Wrong codes | 5, then only this code ends. The email is never blocked |
+| Wait between two codes | 60 seconds for one email from one internet address |
+| Codes for one email | 10 a day from one address, 30 a day in total. A browser that was signed in with this email before has its own 10 |
+| Codes for one internet address | 100 an hour |
+| Session | Ends 30 days after sign-in, also when it is used every day |
 
 **Done when** no code uses `users` or `auditLogs`, and a suspended candidate can't start anything new.
 
@@ -304,7 +317,7 @@ Until the upload is finished, keep its file key, size and candidate in Redis, an
 
 **Account deletion:** today everything is deleted at once. New order:
 
-1. The candidate confirms. One transaction adds a `dataDeletionRequests` row and sets `status: deletion_requested`. The candidate can cancel until `eraseAfter`.
+1. The candidate confirms. One transaction adds a `dataDeletionRequests` row and sets `status: deletion_requested`. The candidate can cancel until `eraseAfter`, on the page `/candidate/on-hold`. Ask for a new code before a deletion and before a data download.
 2. The admin worker erases name, contact details and texts after that time, and sets `candidates.status` to `deleted`.
 3. A daily job of this app finds candidates with `status: deleted` that it hasn't cleaned yet, and then:
    - deletes their resume files, `resumes`, `resumeVersions`, `reports`, `roadmaps`, `notifications` and sessions

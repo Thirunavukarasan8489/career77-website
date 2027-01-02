@@ -12,10 +12,10 @@ const same = (a: string, b: string) => {
 };
 
 /** Skill levels come only from interview reports. A skill that is just listed on the resume shows as not tested. */
-export async function getSkillProgress(userId: string, role?: string): Promise<SkillRow[]> {
+export async function getSkillProgress(candidateId: string, role?: string): Promise<SkillRow[]> {
   const [reports, resume] = await Promise.all([
-    Report.find({ userId, ...(role ? { role } : {}) }).sort({ createdAt: -1 }).limit(5).select("skills").lean<ReportDoc[]>(),
-    latestReady(userId),
+    Report.find({ candidateId, ...(role ? { role } : {}) }).sort({ createdAt: -1 }).limit(5).select("skills").lean<ReportDoc[]>(),
+    latestReady(candidateId),
   ]);
   const scored = reports.flatMap((r) => r.skills);
   const names = [...roleSkills(role)];

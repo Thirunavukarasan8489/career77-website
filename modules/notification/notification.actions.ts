@@ -8,8 +8,8 @@ import { candidatePath } from "@/lib/site";
 
 export async function markNotificationsRead(): Promise<void> {
   await runAction(async () => {
-    const { userId } = await requireAction();
-    await markAllRead(userId);
+    const { candidateId } = await requireAction();
+    await markAllRead(candidateId);
     revalidatePath(candidatePath("/notifications"));
     return { ok: true };
   });

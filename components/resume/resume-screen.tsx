@@ -9,8 +9,8 @@ import { ResumeGuide } from "./resume-guide";
 import { RefreshUntilReady, ResumeTools } from "./resume-tools";
 import { candidatePath } from "@/lib/site";
 
-export async function ResumeScreen({ userId, resume }: { userId: string; resume: ResumeView }) {
-  const [versions, cost] = await Promise.all([listVersions(userId), findCost("resume_analysis")]);
+export async function ResumeScreen({ candidateId, resume }: { candidateId: string; resume: ResumeView }) {
+  const [versions, cost] = await Promise.all([listVersions(candidateId), findCost("resume_analysis")]);
   const options = versions.filter((v) => v.status !== "failed" || v.id === resume.id);
   const ready = resume.status === "ready";
   return (

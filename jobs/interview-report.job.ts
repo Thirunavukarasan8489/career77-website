@@ -2,7 +2,7 @@ import "server-only";
 import { isDuplicateKey } from "@/config/database";
 import { Interview, type InterviewDoc } from "@/modules/interview/interview.model";
 import { Report } from "@/modules/report/report.model";
-import { User } from "@/modules/candidate/user.model";
+import { Candidate } from "@/modules/candidate/candidate.model";
 import { env } from "@/config/env";
 import { reverse, settle } from "@/modules/credit/credit.controller";
 import { buildReport } from "@/modules/interview/interview-report";
@@ -30,14 +30,14 @@ export async function interviewReport({ interviewId }: { interviewId: string }):
   if (!res.modifiedCount) return;
 
   const href = candidatePath(`/reports/${String(reportId)}`);
-  await notify(String(i.userId), `Your ${i.role} report is ready.`, href);
-  const user = await User.findById(i.userId).select("email name").lean();
-  if (user?.email) await enqueue("email", { to: user.email, ...reportReadyEmail(user.name, i.role, `${env.SITE_URL}${href}`) });
+  await notify(String(i.candidateId), `Your ${i.role} report is ready.`, href);
+  const candidate = await Candidate.findById(i.candidateId).select("email name").lean();
+  if (candidate?.email) await enqueue("email", { to: candidate.email, ...reportReadyEmail(candidate.name, i.role, `${env.SITE_URL}${href}`) });
 }
 
 export async function failReport({ interviewId }: { interviewId: string }): Promise<void> {
   const i = await Interview.findOneAndUpdate({ _id: interviewId, status: "processing" }, { $set: { status: "failed" } }).lean<InterviewDoc>();
   if (!i) return;
   await reverse(i.reservationId, "report_failed");
-  await notify(String(i.userId), `We couldn't write your ${i.role} report. Your credits are back.`, candidatePath("/interviews"));
+  await notify(String(i.candidateId), `We couldn't write your ${i.role} report. Your credits are back.`, candidatePath("/interviews"));
 }

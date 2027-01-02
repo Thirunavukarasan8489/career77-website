@@ -7,12 +7,12 @@ import { hmac, randomToken, safeEqual } from "@/utils/ids";
 const key = () => new TextEncoder().encode(env.JWT_ACCESS_SECRET);
 const ISSUER = "career77-web";
 
-export type AccessClaims = { userId: string; sessionId: string; ver: number };
+export type AccessClaims = { candidateId: string; sessionId: string; ver: number };
 
 export function signAccessToken(c: AccessClaims): Promise<string> {
   return new SignJWT({ accountType: "candidate", sid: c.sessionId, ver: c.ver })
     .setProtectedHeader({ alg: "HS256" })
-    .setSubject(c.userId)
+    .setSubject(c.candidateId)
     .setIssuer(ISSUER)
     .setIssuedAt()
     .setExpirationTime(`${ACCESS_TTL_SEC}s`)
@@ -24,7 +24,7 @@ export async function verifyAccessToken(token: string | undefined): Promise<Acce
   try {
     const { payload } = await jwtVerify(token, key(), { algorithms: ["HS256"], issuer: ISSUER });
     if (payload.accountType !== "candidate" || typeof payload.sub !== "string" || typeof payload.sid !== "string" || typeof payload.ver !== "number") return null;
-    return { userId: payload.sub, sessionId: payload.sid, ver: payload.ver };
+    return { candidateId: payload.sub, sessionId: payload.sid, ver: payload.ver };
   } catch {
     return null;
   }

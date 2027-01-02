@@ -1,12 +1,13 @@
 import "server-only";
 import { z } from "zod";
+import { consentSchema, deleteSchema, onboardingSchema, profileSchema } from "@/modules/candidate/candidate.schema";
 import { sendOtpSchema, verifyOtpSchema } from "@/modules/auth/auth.schema";
 import { controlSchema, createInterviewSchema, turnSchema } from "@/modules/interview/interview.schema";
 import { createOrderSchema } from "@/modules/payment/payment.schema";
 import { suggestionSchema, uploadUrlSchema } from "@/modules/resume/resume.schema";
 import { contactSchema } from "@/modules/support/support.schema";
 
-type Op = [method: "get" | "post", path: string, summary: string, auth: boolean, body?: z.ZodType];
+type Op = [method: "get" | "post" | "patch", path: string, summary: string, auth: boolean, body?: z.ZodType];
 
 const ops: Op[] = [
   ["post", "/auth/otp/send", "Send a sign-in code", false, sendOtpSchema],
@@ -14,7 +15,12 @@ const ops: Op[] = [
   ["post", "/auth/otp/verify", "Check the code and start a session", false, verifyOtpSchema],
   ["post", "/auth/refresh", "Rotate the session cookies", false],
   ["post", "/auth/logout", "End this session", false],
+  ["post", "/auth/logout-everywhere", "End every session of this account", true],
   ["get", "/me", "Profile and credit balance", true],
+  ["patch", "/me", "Change the profile", true, profileSchema],
+  ["post", "/me/onboarding", "Save the first profile and the consents", true, onboardingSchema],
+  ["post", "/me/consents", "Give or withdraw a consent", true, consentSchema],
+  ["post", "/me/delete", "Delete the account", true, deleteSchema],
   ["get", "/me/export", "Download all personal data", true],
   ["post", "/resumes/upload-url", "Get a signed upload address", true, uploadUrlSchema],
   ["get", "/resumes/{id}", "Upload status", true],

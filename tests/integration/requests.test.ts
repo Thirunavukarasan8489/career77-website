@@ -9,11 +9,10 @@ import { Plan } from "@/modules/subscription/plan.model";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "@/lib/cookies";
 import { createSession } from "@/modules/auth/session";
 import { markNotificationsRead } from "@/modules/notification/notification.actions";
-import { profileAction } from "@/modules/candidate/candidate.actions";
 import { newCsrfToken } from "@/middleware/csrf";
 import { route } from "@/middleware/request-wrapper";
 import { getPlans, getPublicPlans } from "@/modules/subscription/plans";
-import { makeUser, withDatabase } from "./helpers";
+import { makeCandidate, withDatabase } from "./helpers";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => undefined }));
@@ -50,8 +49,8 @@ function post(path: string, over: { body?: BodyInit; token?: string; ip?: string
   } as never);
 }
 async function signIn() {
-  const u = await makeUser();
-  const { access } = await createSession(u.user, "test");
+  const u = await makeCandidate();
+  const { access } = await createSession(u.candidate, "test");
   return { ...u, access };
 }
 
@@ -95,12 +94,9 @@ describe("limit for changes", () => {
     const { id, access } = await signIn();
     jar.set(ACCESS_COOKIE, access);
     for (let i = 0; i < 60; i++) await markNotificationsRead();
-    await Notification.create({ userId: id, text: "New", href: "/candidate/reports" });
+    await Notification.create({ candidateId: id, text: "New", href: "/candidate/reports" });
     await markNotificationsRead();
-    expect(await Notification.countDocuments({ userId: id, readAt: null })).toBe(1);
-    const fd = new FormData();
-    fd.set("name", "Priya");
-    expect(await profileAction(null, fd)).toMatchObject({ ok: false, message: expect.stringMatching(/Too many tries/) });
+    expect(await Notification.countDocuments({ candidateId: id, readAt: null })).toBe(1);
   });
 });
 

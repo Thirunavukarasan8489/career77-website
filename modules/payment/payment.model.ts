@@ -4,7 +4,7 @@ import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 
 export interface PaymentDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   orderId: string;
   planCode: string;
   planName: string;
@@ -23,7 +23,7 @@ export interface PaymentDoc {
 
 const schema = new Schema<PaymentDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     orderId: { type: String, required: true },
     planCode: { type: String, required: true },
     planName: { type: String, required: true },
@@ -40,7 +40,7 @@ const schema = new Schema<PaymentDoc>(
   { timestamps: true, collection: "payments" },
 );
 schema.index({ orderId: 1 }, { unique: true });
-schema.index({ userId: 1, createdAt: -1 });
+schema.index({ candidateId: 1, createdAt: -1 });
 schema.index({ status: 1, createdAt: 1 });
 
 export const Payment = defineModel<PaymentDoc>("Payment", schema);

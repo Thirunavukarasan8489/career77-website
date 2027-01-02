@@ -36,7 +36,7 @@ export interface MissingInfo {
 
 export interface ResumeVersionDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   resumeId: Id;
   number: number;
   label: string;
@@ -58,7 +58,7 @@ export interface ResumeVersionDoc {
 
 const schema = new Schema<ResumeVersionDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     resumeId: { type: ObjectId, required: true },
     number: { type: Number, required: true },
     label: { type: String, required: true, maxlength: 100 },
@@ -87,6 +87,6 @@ const schema = new Schema<ResumeVersionDoc>(
   },
   { timestamps: true, collection: "resumeVersions", optimisticConcurrency: true },
 );
-schema.index({ userId: 1, number: -1 }, { unique: true });
+schema.index({ candidateId: 1, number: -1 }, { unique: true });
 
 export const ResumeVersion = defineModel<ResumeVersionDoc>("ResumeVersion", schema);

@@ -11,8 +11,8 @@ import { listReports } from "@/modules/report/report.controller";
 export const metadata: Metadata = { title: "Reports" };
 
 export default async function ReportsPage() {
-  const { userId } = await requirePage();
-  const rows = await listReports(userId);
+  const { candidateId } = await requirePage();
+  const rows = await listReports(candidateId);
   return (
     <>
       <PageHead title="Reports">{SCORE_NOTE}</PageHead>

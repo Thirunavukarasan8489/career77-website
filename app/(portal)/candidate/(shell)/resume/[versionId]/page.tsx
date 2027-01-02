@@ -7,8 +7,8 @@ import { getVersion } from "@/modules/resume/resume.controller";
 export const metadata: Metadata = { title: "Resume Guide" };
 
 export default async function ResumeVersionPage({ params }: PageProps<"/candidate/resume/[versionId]">) {
-  const { userId } = await requirePage();
-  const resume = await getVersion(userId, (await params).versionId);
+  const { candidateId } = await requirePage();
+  const resume = await getVersion(candidateId, (await params).versionId);
   if (!resume) notFound();
-  return <ResumeScreen userId={userId} resume={resume} />;
+  return <ResumeScreen candidateId={candidateId} resume={resume} />;
 }

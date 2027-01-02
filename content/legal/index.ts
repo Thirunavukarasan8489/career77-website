@@ -3,10 +3,12 @@
  * Spec section 15: legal review and data retention periods are needed before launch.
  */
 export type LegalSection = { heading: string; body: string[] };
-export type LegalDoc = { title: string; updated: string; intro: string; sections: LegalSection[] };
+export type LegalDoc = { title: string; version: string; updated: string; intro: string; sections: LegalSection[] };
 
 export const privacyPolicy: LegalDoc = {
   title: "Privacy policy",
+  // Saved with every consent. Change it together with the text, or nobody can tell what a candidate agreed to.
+  version: "2026-12-28",
   updated: "28 December 2026",
   intro: "This page explains what Career77 collects, why, and how you stay in control of it.",
   sections: [
@@ -21,6 +23,7 @@ export const privacyPolicy: LegalDoc = {
 
 export const terms: LegalDoc = {
   title: "Terms",
+  version: "2026-12-28",
   updated: "28 December 2026",
   intro: "These are the rules for using Career77. Please read them before you create an account.",
   sections: [

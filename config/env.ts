@@ -45,8 +45,8 @@ const secret = (min: number, dev: string) => {
 const service = <T extends z.ZodType>(schema: T) => (isProd ? schema : schema.optional());
 
 /**
- * Both apps use names such as `users` and `creditCosts` for different records. Until step 8 of the guide this app
- * must not open the admin's database: pages would break, and candidates would be saved among the admins.
+ * Both apps use names such as `subscriptions` and `creditCosts` for different records. Until step 8 of the guide this app
+ * must not open the admin's database: pages would break, and records of two kinds would be mixed.
  */
 const ADMIN_DATABASE = /^mongodb(?:\+srv)?:\/\/[^/]+\/career77_(?:dev|staging|prod)(?:\?|$)/;
 

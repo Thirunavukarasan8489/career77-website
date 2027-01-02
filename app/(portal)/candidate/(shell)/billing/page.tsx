@@ -13,8 +13,8 @@ import { getSubscription } from "@/modules/subscription/subscription.controller"
 export const metadata: Metadata = { title: "Billing" };
 
 export default async function BillingPage() {
-  const { userId, user } = await requirePage();
-  const [credits, sub, plans, ledger, payments] = await Promise.all([getBalance(userId), getSubscription(userId), getPlans(), listLedger(userId, 1, 15), listPayments(userId)]);
+  const { candidateId, candidate } = await requirePage();
+  const [credits, sub, plans, ledger, payments] = await Promise.all([getBalance(candidateId), getSubscription(candidateId), getPlans(), listLedger(candidateId, 1, 15), listPayments(candidateId)]);
   return (
     <>
       <PageHead title="Billing">Prices include one month. Nothing renews by itself: you pay again when you choose to.</PageHead>
@@ -25,7 +25,7 @@ export default async function BillingPage() {
           <p className="mt-3 text-[15px] leading-6">{sub.plan.name} plan · {sub.plan.code === "free" ? "credits renew" : "runs until"} {longDate(sub.renews)}</p>
           {sub.plan.code !== "free" && <CancelRenewal cancelled={sub.cancelAtPeriodEnd} />}
         </Card>
-        <BuyPlans plans={plans.filter((p) => p.code !== "free")} current={sub.plan.code} needPhone={!user.phone} open={paymentsConfigured()} />
+        <BuyPlans plans={plans.filter((p) => p.code !== "free")} current={sub.plan.code} needPhone={!candidate.phone} open={paymentsConfigured()} />
         <Card as="section" className="rounded-hero p-7">
           <h2 className="title mb-3 text-[23px]">Payments</h2>
           {payments.length === 0 ? <p className="text-text-var">No payments yet.</p> : (

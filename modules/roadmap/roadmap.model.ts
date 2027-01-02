@@ -13,17 +13,17 @@ export interface RoadmapModule {
 }
 export interface RoadmapDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   modules: RoadmapModule[];
 }
 
 const schema = new Schema<RoadmapDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     modules: [{ _id: false, slug: String, reason: String, reportId: ObjectId, lessonsDone: [Number], quizCorrect: Number, completedAt: Date, addedAt: Date }],
   },
   { timestamps: true, collection: "roadmaps" },
 );
-schema.index({ userId: 1 }, { unique: true });
+schema.index({ candidateId: 1 }, { unique: true });
 
 export const Roadmap = defineModel<RoadmapDoc>("Roadmap", schema);

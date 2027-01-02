@@ -12,9 +12,9 @@ import { ROLES } from "@/modules/skill/target-roles";
 export const metadata: Metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
-  const { userId, user } = await requirePage();
-  const consents = await getConsents(userId);
-  const profile = toProfile(user);
+  const { candidateId, candidate } = await requirePage();
+  const consents = await getConsents(candidateId);
+  const profile = toProfile(candidate);
   const h2 = "title mb-5 text-[23px]";
   return (
     <>

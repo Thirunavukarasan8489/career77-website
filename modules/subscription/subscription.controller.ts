@@ -1,8 +1,9 @@
 import "server-only";
 import type { ClientSession } from "mongoose";
-import { isDuplicateKey, op } from "@/config/database";
+import { op } from "@/config/database";
 import { Subscription } from "./subscription.model";
 import { grant } from "@/modules/credit/credit.controller";
+import { postCredit } from "@/modules/credit/credit-ledger";
 import { AppError } from "@/utils/errors";
 import { getPlan } from "./plans";
 import type { PublicPlan } from "./subscription.types";
@@ -17,55 +18,54 @@ export function addMonth(from: Date): Date {
 
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);
 
-async function allocate(userId: string, plan: PublicPlan, periodStart: Date): Promise<void> {
+async function allocate(candidateId: string, plan: PublicPlan, periodStart: Date, session?: ClientSession): Promise<void> {
   if (!plan.monthlyCredits) return;
-  await grant({
-    userId,
-    type: "plan_allocation",
+  const entry = {
+    candidateId,
+    type: "plan_allocation" as const,
     amount: plan.monthlyCredits,
     reason: `${plan.name} plan · monthly credits`,
-    sourceKey: `alloc:${userId}:${plan.code}:${dayKey(periodStart)}`,
-  });
+    sourceKey: `alloc:${candidateId}:${plan.code}:${dayKey(periodStart)}`,
+  };
+  if (session) await postCredit(entry, session);
+  else await grant(entry);
 }
 
-export async function startFreePlan(userId: string): Promise<void> {
+/** Runs inside the transaction that creates the account, so nobody gets an account without its credits. */
+export async function startFreePlan(candidateId: string, session?: ClientSession): Promise<void> {
   const now = new Date();
-  try {
-    await Subscription.create({ userId, planCode: "free", periodStart: now, periodEnd: addMonth(now) });
-  } catch (err) {
-    if (!isDuplicateKey(err)) throw err;
-    return;
-  }
+  if (await Subscription.exists({ candidateId }).session(session ?? null)) return;
+  await Subscription.create([{ candidateId, planCode: "free", periodStart: now, periodEnd: addMonth(now) }], { session });
   const plan = await getPlan("free");
-  if (plan) await allocate(userId, plan, now);
+  if (plan) await allocate(candidateId, plan, now, session);
 }
 
 export type SubscriptionView = { plan: PublicPlan; renews: string; cancelAtPeriodEnd: boolean };
 
-export async function getSubscription(userId: string): Promise<SubscriptionView> {
-  const sub = await Subscription.findOne({ userId }).lean();
+export async function getSubscription(candidateId: string): Promise<SubscriptionView> {
+  const sub = await Subscription.findOne({ candidateId }).lean();
   const active = sub && (sub.planCode === "free" || sub.periodEnd > new Date());
   const plan = (await getPlan(active ? sub.planCode : "free")) ?? (await getPlan("free"));
   if (!plan) throw new Error("free plan missing");
   return { plan, renews: (sub?.periodEnd ?? addMonth(new Date())).toISOString(), cancelAtPeriodEnd: sub?.cancelAtPeriodEnd ?? false };
 }
 
-export async function assertVoicePlan(userId: string): Promise<void> {
-  const { plan } = await getSubscription(userId);
+export async function assertVoicePlan(candidateId: string): Promise<void> {
+  const { plan } = await getSubscription(candidateId);
   if (!plan.voice) throw new AppError(403, "PLAN_REQUIRED", "Voice interviews are part of Plus and Pro.");
 }
 
 /** Called inside the payment transaction. Credits are posted by the payment module in the same transaction. */
-export async function activatePlan(userId: string, planCode: string, now: Date, session?: ClientSession): Promise<void> {
+export async function activatePlan(candidateId: string, planCode: string, now: Date, session?: ClientSession): Promise<void> {
   await Subscription.updateOne(
-    { userId },
+    { candidateId },
     { $set: { planCode, status: "active", periodStart: now, periodEnd: addMonth(now), cancelAtPeriodEnd: false } },
     { upsert: true, session },
   );
 }
 
-export async function setCancel(userId: string, cancel: boolean): Promise<void> {
-  await Subscription.updateOne({ userId, planCode: op({ $ne: "free" }) }, { $set: { cancelAtPeriodEnd: cancel } });
+export async function setCancel(candidateId: string, cancel: boolean): Promise<void> {
+  await Subscription.updateOne({ candidateId, planCode: op({ $ne: "free" }) }, { $set: { cancelAtPeriodEnd: cancel } });
 }
 
 /**
@@ -78,7 +78,7 @@ export async function renewDue(now = new Date()): Promise<number> {
   let n = 0;
   for (const s of due) {
     // Credits first: the grant is keyed to the old period end, so a crash and re-run cannot skip or repeat it.
-    if (free) await allocate(String(s.userId), free, s.periodEnd);
+    if (free) await allocate(String(s.candidateId), free, s.periodEnd);
     const res = await Subscription.updateOne(
       { _id: s._id, periodEnd: s.periodEnd },
       { $set: { planCode: "free", periodStart: now, periodEnd: addMonth(now), cancelAtPeriodEnd: false } },

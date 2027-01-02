@@ -14,8 +14,8 @@ export const metadata: Metadata = { title: "Interview report" };
 const pace = (wpm: number) => (wpm < 110 ? "slow" : wpm <= 160 ? "comfortable" : "fast");
 
 export default async function ReportPage({ params }: PageProps<"/candidate/reports/[id]">) {
-  const { userId } = await requirePage();
-  const r = await getReport(userId, (await params).id).catch((err) => {
+  const { candidateId } = await requirePage();
+  const r = await getReport(candidateId, (await params).id).catch((err) => {
     if (err instanceof AppError && err.status === 404) notFound();
     throw err;
   });

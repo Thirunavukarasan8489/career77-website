@@ -1,7 +1,7 @@
 import "server-only";
 import { connectMongo } from "./database";
-import { AuditLog } from "@/modules/audit-log/audit-log.model";
-import { Consent } from "@/modules/candidate/consent.model";
+import { CandidateActivityLog } from "@/modules/activity-log/activity-log.model";
+import { CandidateConsent } from "@/modules/candidate/candidate-consent.model";
 import { ContactMessage } from "@/modules/support/contact-message.model";
 import { CreditCost } from "@/modules/subscription/credit-cost.model";
 import { CreditLedger } from "@/modules/credit/credit-ledger.model";
@@ -17,15 +17,15 @@ import { Roadmap } from "@/modules/roadmap/roadmap.model";
 import { Session } from "@/modules/auth/session.model";
 import { Subscription } from "@/modules/subscription/subscription.model";
 import { TrainingModule } from "@/modules/training/training-module.model";
-import { User } from "@/modules/candidate/user.model";
+import { Candidate } from "@/modules/candidate/candidate.model";
 import { WebhookEvent } from "@/modules/payment/webhook-event.model";
 
 /** Run at deploy time: `npm run db:indexes`. Creates missing indexes and never drops any. */
 export async function createIndexes() {
   await connectMongo();
   const models = [
-    AuditLog, Consent, ContactMessage, CreditCost, CreditLedger, IdempotencyKey, Interview, Notification, Payment, Plan,
-    Report, Resume, ResumeVersion, Roadmap, Session, Subscription, TrainingModule, User, WebhookEvent,
+    Candidate, CandidateActivityLog, CandidateConsent, ContactMessage, CreditCost, CreditLedger, IdempotencyKey, Interview, Notification, Payment, Plan,
+    Report, Resume, ResumeVersion, Roadmap, Session, Subscription, TrainingModule, WebhookEvent,
   ];
   await Promise.all(models.map((m) => m.createIndexes()));
   return models.map((m) => m.modelName);

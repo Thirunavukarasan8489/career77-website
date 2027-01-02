@@ -5,7 +5,7 @@ import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 export type ResumeStatus = "awaiting_upload" | "processing" | "ready" | "failed";
 export interface ResumeDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   fileName: string;
   contentType: string;
   size: number;
@@ -18,7 +18,7 @@ export interface ResumeDoc {
 
 const schema = new Schema<ResumeDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     fileName: { type: String, required: true, maxlength: 160 },
     contentType: { type: String, required: true },
     size: { type: Number, required: true },
@@ -29,6 +29,6 @@ const schema = new Schema<ResumeDoc>(
   },
   { timestamps: true, collection: "resumes" },
 );
-schema.index({ userId: 1, createdAt: -1 });
+schema.index({ candidateId: 1, createdAt: -1 });
 
 export const Resume = defineModel<ResumeDoc>("Resume", schema);

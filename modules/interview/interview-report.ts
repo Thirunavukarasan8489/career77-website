@@ -92,7 +92,7 @@ export async function buildReport(i: InterviewDoc): Promise<Omit<ReportDoc, "_id
     return s.length ? [{ key, score: one(mean(s)) }] : [];
   });
   return {
-    userId: i.userId, interviewId: i._id, role: i.role, mode: i.mode, type: i.type,
+    candidateId: i.candidateId, interviewId: i._id, role: i.role, mode: i.mode, type: i.type,
     durationMin: Math.max(1, Math.round(((i.endedAt ?? new Date()).getTime() - i.startedAt.getTime() - i.pausedMs) / 60_000)),
     overall: one(mean(items.map((x) => x.score))),
     headline: output.headline.slice(0, 120),

@@ -12,8 +12,8 @@ const slugSchema = z.string().regex(/^[a-z0-9-]{2,60}$/);
 
 export async function addWeakSkillsAction(reportId: string): Promise<ActionState> {
   return runAction(async () => {
-    const { userId } = await requireAction();
-    const { added, uncovered } = await addWeakSkills(userId, z.string().max(24).parse(reportId));
+    const { candidateId } = await requireAction();
+    const { added, uncovered } = await addWeakSkills(candidateId, z.string().max(24).parse(reportId));
     revalidatePath(candidatePath("/reports"), "layout");
     revalidatePath(candidatePath("/roadmap"));
     const first = added ? `${added} lesson${added === 1 ? "" : "s"} added to your roadmap.` : "Your roadmap already covers these skills.";
@@ -23,8 +23,8 @@ export async function addWeakSkillsAction(reportId: string): Promise<ActionState
 
 export async function completeLessonAction(slug: string, lesson: number): Promise<ActionState> {
   return runAction(async () => {
-    const { userId } = await requireAction();
-    await completeLesson(userId, slugSchema.parse(slug), z.number().int().min(0).max(50).parse(lesson));
+    const { candidateId } = await requireAction();
+    await completeLesson(candidateId, slugSchema.parse(slug), z.number().int().min(0).max(50).parse(lesson));
     revalidatePath(candidatePath(`/training/${slug}`));
     return { ok: true };
   });
@@ -35,8 +35,8 @@ export type QuizState = { correct: number; total: number; results: { right: bool
 export async function submitQuizAction(slug: string, answers: number[]): Promise<QuizState> {
   let out: QuizState = null;
   const state = await runAction(async () => {
-    const { userId } = await requireAction();
-    out = await submitQuiz(userId, slugSchema.parse(slug), z.array(z.number().int().min(0).max(10)).max(30).parse(answers));
+    const { candidateId } = await requireAction();
+    out = await submitQuiz(candidateId, slugSchema.parse(slug), z.array(z.number().int().min(0).max(10)).max(30).parse(answers));
     revalidatePath(candidatePath(`/training/${slug}`));
     return { ok: true };
   });

@@ -8,8 +8,8 @@ import { listTraining } from "@/modules/training/training.controller";
 export const metadata: Metadata = { title: "Training" };
 
 export default async function TrainingPage() {
-  const { userId } = await requirePage();
-  const [training, roadmap] = await Promise.all([listTraining(), getRoadmap(userId)]);
+  const { candidateId } = await requirePage();
+  const [training, roadmap] = await Promise.all([listTraining(), getRoadmap(candidateId)]);
   return (
     <>
       <PageHead title="Training">Pick a lesson. Starting one adds it to your roadmap.</PageHead>

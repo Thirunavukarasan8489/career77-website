@@ -1,16 +1,19 @@
 "use client";
 
-import { useActionState, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { AI_CONSENT_HINT, VOICE_CONSENT_HINT } from "@/components/auth/consent-hints";
 import { Notice } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { TextField, Toggle } from "@/components/ui/field";
-import type { ActionState } from "@/lib/action-state";
+import { api, errorText } from "@/lib/api-client";
+import { candidatePath } from "@/lib/site";
+import { useApiForm } from "@/lib/use-api-form";
 import { cn } from "@/lib/utils";
-import { consentAction, deleteAccountAction, onboardingAction, profileAction, signOutEverywhereAction } from "@/modules/candidate/candidate.actions";
-import { LEVELS } from "@/modules/candidate/candidate.schema";
-import { api } from "@/lib/api-client";
+import { ACCOUNT_TYPES, deleteSchema, LEVELS, onboardingSchema, profileSchema } from "@/modules/candidate/candidate.schema";
 
-type Profile = { name: string; contact: string; targetRole: string; level: string };
+type Profile = { name: string; contact: string; accountType: string; targetRoleName: string; level: string };
+type Errors = ReturnType<typeof useApiForm>["fields"];
 
 export function ChoiceChips({ name, legend, options, value, onChange, error }: { name: string; legend: string; options: readonly { value: string; label: string; disabled?: boolean }[]; value: string; onChange: (v: string) => void; error?: string }) {
   return (
@@ -36,95 +39,142 @@ export function ChoiceChips({ name, legend, options, value, onChange, error }: {
   );
 }
 
-function ProfileFields({ profile, roles, state }: { profile: Profile; roles: string[]; state: ActionState }) {
-  const v = state && !state.ok ? state.values : undefined;
-  const errors = state && !state.ok ? state.fields : undefined;
+const readProfile = (form: FormData) => ({
+  name: String(form.get("name") ?? ""),
+  accountType: String(form.get("accountType") ?? ""),
+  targetRoleName: String(form.get("targetRoleName") ?? ""),
+  level: String(form.get("level") ?? ""),
+});
+
+function ProfileFields({ profile, roles, errors }: { profile: Profile; roles: string[]; errors: Errors }) {
+  const [accountType, setAccountType] = useState(profile.accountType);
   const [level, setLevel] = useState(profile.level);
   return (
     <>
-      <TextField id="name" name="name" label="Full name" autoComplete="name" maxLength={80} defaultValue={v?.name ?? (profile.name === "Candidate" ? "" : profile.name)} error={errors?.name?.[0]} />
-      <TextField id="targetRole" name="targetRole" label="Role you’re preparing for" list="roles" placeholder="Frontend Developer" maxLength={60} autoComplete="off" defaultValue={v?.targetRole ?? profile.targetRole} error={errors?.targetRole?.[0]} />
+      <TextField id="name" name="name" label="Full name" autoComplete="name" maxLength={80} defaultValue={profile.name === "Candidate" ? "" : profile.name} error={errors.name?.[0]} />
+      <ChoiceChips name="accountType" legend="Are you a student or a professional?" options={ACCOUNT_TYPES} value={accountType} onChange={setAccountType} error={errors.accountType?.[0]} />
+      <TextField id="targetRoleName" name="targetRoleName" label="Role you’re preparing for" list="roles" placeholder="Frontend Developer" maxLength={60} autoComplete="off" defaultValue={profile.targetRoleName} error={errors.targetRoleName?.[0]} />
       <datalist id="roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
-      <ChoiceChips name="level" legend="Your level" options={LEVELS} value={level} onChange={setLevel} error={errors?.level?.[0]} />
+      <ChoiceChips name="level" legend="Your level" options={LEVELS} value={level} onChange={setLevel} error={errors.level?.[0]} />
     </>
   );
 }
 
 export function OnboardingForm({ profile, roles, consents }: { profile: Profile; roles: string[]; consents: { ai: boolean; voice: boolean } }) {
-  const [state, action, pending] = useActionState(onboardingAction, null);
+  const router = useRouter();
+  const form = useApiForm({
+    path: "/me/onboarding",
+    schema: onboardingSchema,
+    read: (fd) => ({ ...readProfile(fd), ai: fd.get("ai") === "on", voice: fd.get("voice") === "on" }),
+    onDone: () => router.push(candidatePath("/resume")),
+  });
   return (
-    <form action={action} noValidate className="grid gap-[22px]">
-      <ProfileFields profile={profile} roles={roles} state={state} />
+    <form {...form.handlers} noValidate className="grid gap-[22px]">
+      <ProfileFields profile={profile} roles={roles} errors={form.fields} />
       <div className="grid gap-2.5 rounded-input border-[1.5px] border-outline p-4">
-        <Toggle id="ai" name="ai" defaultChecked={consents.ai} label="AI processing" hint="Analyse my resume and answers to give feedback." />
-        <Toggle id="voice" name="voice" defaultChecked={consents.voice} label="Voice recording" hint="Save audio of voice sessions. Off by default." />
+        <Toggle id="ai" name="ai" defaultChecked={consents.ai} label="AI processing" hint={AI_CONSENT_HINT} />
+        <Toggle id="voice" name="voice" defaultChecked={consents.voice} label="Voice recording" hint={VOICE_CONSENT_HINT} />
       </div>
-      {state && !state.ok && state.message && <Notice kind="error">{state.message}</Notice>}
-      <Button type="submit" size="lg" pending={pending} className="w-full">{pending ? "Saving…" : "Continue to my resume"}</Button>
+      {form.message && <Notice kind={form.message.kind}>{form.message.text}</Notice>}
+      <Button type="submit" size="lg" pending={form.isPending} className="w-full">{form.isPending ? "Saving…" : "Continue to my resume"}</Button>
     </form>
   );
 }
 
 export function ProfileForm({ profile, roles }: { profile: Profile; roles: string[] }) {
-  const [state, action, pending] = useActionState(profileAction, null);
+  const router = useRouter();
+  const form = useApiForm({ path: "/me", method: "PATCH", schema: profileSchema, read: readProfile, doneMessage: "Saved.", onDone: () => router.refresh() });
   return (
-    <form action={action} noValidate className="grid gap-[22px]">
-      <ProfileFields profile={profile} roles={roles} state={state} />
-      <div aria-live="polite">{state?.message && <Notice kind={state.ok ? "success" : "error"}>{state.message}</Notice>}</div>
-      <Button type="submit" pending={pending} className="w-fit">{pending ? "Saving…" : "Save changes"}</Button>
+    <form {...form.handlers} noValidate className="grid gap-[22px]">
+      <ProfileFields profile={profile} roles={roles} errors={form.fields} />
+      <div aria-live="polite">{form.message && <Notice kind={form.message.kind}>{form.message.text}</Notice>}</div>
+      <Button type="submit" pending={form.isPending} className="w-fit">{form.isPending ? "Saving…" : "Save changes"}</Button>
     </form>
   );
 }
 
 export function ConsentToggles({ ai, voice }: { ai: boolean; voice: boolean }) {
   const [state, setState] = useState({ ai_processing: ai, voice_recording: voice });
-  const [note, setNote] = useState<ActionState>(null);
-  const [pending, start] = useTransition();
-  const change = (kind: keyof typeof state, granted: boolean) =>
-    start(async () => {
-      setState((s) => ({ ...s, [kind]: granted }));
-      const res = await consentAction(kind, granted);
-      setNote(res);
-      if (!res?.ok) setState((s) => ({ ...s, [kind]: !granted }));
-    });
+  const [note, setNote] = useState<{ kind: "error" | "success"; text: string } | null>(null);
+  const [isPending, setIsPending] = useState(false);
+  async function change(type: keyof typeof state, isGranted: boolean) {
+    setState((s) => ({ ...s, [type]: isGranted }));
+    setIsPending(true);
+    try {
+      await api("/me/consents", { method: "POST", body: { type, isGranted } });
+      setNote({ kind: "success", text: "Saved." });
+    } catch (err) {
+      setState((s) => ({ ...s, [type]: !isGranted }));
+      setNote({ kind: "error", text: errorText(err) });
+    }
+    setIsPending(false);
+  }
   return (
     <div className="grid gap-3">
-      <Toggle id="c-ai" label="AI processing" hint="Analyse my resume and answers to give feedback. Interviews and resume reviews need this." checked={state.ai_processing} disabled={pending} onChange={(e) => change("ai_processing", e.target.checked)} />
-      <Toggle id="c-voice" label="Voice recording" hint="Save audio of voice sessions. Off by default." checked={state.voice_recording} disabled={pending} onChange={(e) => change("voice_recording", e.target.checked)} />
-      <div aria-live="polite">{note?.message && <Notice kind={note.ok ? "success" : "error"}>{note.message}</Notice>}</div>
+      <Toggle id="c-ai" label="AI processing" hint={AI_CONSENT_HINT} checked={state.ai_processing} disabled={isPending} onChange={(e) => void change("ai_processing", e.target.checked)} />
+      <Toggle id="c-voice" label="Voice recording" hint={VOICE_CONSENT_HINT} checked={state.voice_recording} disabled={isPending} onChange={(e) => void change("voice_recording", e.target.checked)} />
+      <div aria-live="polite">{note && <Notice kind={note.kind}>{note.text}</Notice>}</div>
     </div>
+  );
+}
+
+export function LogOutButton({ variant = "ink" }: { variant?: "ink" | "outline" }) {
+  const [isPending, setIsPending] = useState(false);
+  return (
+    <Button
+      variant={variant}
+      pending={isPending}
+      onClick={async () => {
+        setIsPending(true);
+        await api("/auth/logout", { method: "POST" }).catch(() => undefined);
+        window.location.assign("/");
+      }}
+    >
+      Log out
+    </Button>
   );
 }
 
 export function SignOutButtons() {
-  const [pending, start] = useTransition();
+  const [error, setError] = useState("");
+  const [isPending, setIsPending] = useState(false);
   return (
-    <div className="flex flex-wrap gap-2">
-      <Button
-        variant="ink"
-        pending={pending}
-        onClick={() => start(async () => {
-          await api("/auth/logout", { method: "POST" }).catch(() => undefined);
-          window.location.assign("/");
-        })}
-      >
-        Log out
-      </Button>
-      <Button variant="outline" pending={pending} onClick={() => start(() => signOutEverywhereAction())}>Sign out everywhere</Button>
-    </div>
+    <>
+      <div className="flex flex-wrap gap-2">
+        <LogOutButton />
+        <Button
+          variant="outline"
+          pending={isPending}
+          onClick={async () => {
+            setIsPending(true);
+            setError("");
+            try {
+              await api("/auth/logout-everywhere", { method: "POST" });
+              window.location.assign("/login?tab=login");
+            } catch (err) {
+              setError(errorText(err));
+              setIsPending(false);
+            }
+          }}
+        >
+          Sign out everywhere
+        </Button>
+      </div>
+      {error && <Notice kind="error" className="mt-3">{error}</Notice>}
+    </>
   );
 }
 
 export function DeleteAccount() {
-  const [open, setOpen] = useState(false);
-  const [state, action, pending] = useActionState(deleteAccountAction, null);
-  if (!open) return <Button variant="outline" onClick={() => setOpen(true)}>Delete my account</Button>;
+  const [isOpen, setIsOpen] = useState(false);
+  const form = useApiForm({ path: "/me/delete", schema: deleteSchema, read: (fd) => ({ confirm: String(fd.get("confirm") ?? "") }), onDone: () => window.location.assign("/") });
+  if (!isOpen) return <Button variant="outline" onClick={() => setIsOpen(true)}>Delete my account</Button>;
   return (
-    <form action={action} noValidate className="grid gap-4">
-      <TextField id="confirm" name="confirm" label="Type DELETE to confirm" autoComplete="off" autoFocus error={state && !state.ok ? (state.fields?.confirm?.[0] ?? state.message) : undefined} />
+    <form {...form.handlers} noValidate className="grid gap-4">
+      <TextField id="confirm" name="confirm" label="Type DELETE to confirm" autoComplete="off" autoFocus error={form.fields.confirm?.[0] ?? form.message?.text} />
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" variant="danger" pending={pending}>{pending ? "Deleting…" : "Delete for good"}</Button>
-        <Button variant="outline" onClick={() => setOpen(false)}>Keep my account</Button>
+        <Button type="submit" variant="danger" pending={form.isPending}>{form.isPending ? "Deleting…" : "Delete for good"}</Button>
+        <Button variant="outline" onClick={() => { form.reset(); setIsOpen(false); }}>Keep my account</Button>
       </div>
     </form>
   );

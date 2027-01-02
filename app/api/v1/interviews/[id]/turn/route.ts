@@ -4,8 +4,8 @@ import { logger } from "@/config/logger";
 import { route } from "@/middleware/request-wrapper";
 
 /** Saves the answer, then streams the next question as server-sent events. */
-export const POST = route({ auth: "required", body: turnSchema, limit: { key: "turn", max: 20, windowSec: 60, by: "user" } }, async ({ session, params, body, requestId }) => {
-  const { doc, step } = await answerTurn(session.userId, params.id ?? "", body);
+export const POST = route({ auth: "required", allowOnHold: true, body: turnSchema, limit: { key: "turn", max: 20, windowSec: 60, by: "candidate" } }, async ({ session, params, body, requestId }) => {
+  const { doc, step } = await answerTurn(session.candidateId, params.id ?? "", body);
   const encoder = new TextEncoder();
   let open = true;
   const stream = new ReadableStream<Uint8Array>({

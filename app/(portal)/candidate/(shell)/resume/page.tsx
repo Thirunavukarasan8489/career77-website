@@ -12,11 +12,11 @@ import { findCost } from "@/modules/subscription/plans";
 export const metadata: Metadata = { title: "Resume Guide" };
 
 export default async function ResumePage() {
-  const { userId } = await requirePage();
-  const [pending, latest, cost] = await Promise.all([pendingUpload(userId), latestReady(userId), findCost("resume_analysis")]);
+  const { candidateId } = await requirePage();
+  const [pending, latest, cost] = await Promise.all([pendingUpload(candidateId), latestReady(candidateId), findCost("resume_analysis")]);
   if (pending?.status !== "processing" && latest) {
-    const resume = await getVersion(userId, String(latest._id));
-    if (resume) return <ResumeScreen userId={userId} resume={resume} />;
+    const resume = await getVersion(candidateId, String(latest._id));
+    if (resume) return <ResumeScreen candidateId={candidateId} resume={resume} />;
   }
   return (
     <>

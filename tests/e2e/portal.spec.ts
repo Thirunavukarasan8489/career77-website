@@ -16,6 +16,9 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   await expect(page.getByText("Enter your name.")).toBeVisible();
   await page.getByLabel("Full name").fill("Priya Kumar");
   await page.getByLabel("Email").fill(email);
+  await expect(page.getByLabel("AI processing")).not.toBeChecked();
+  await expect(page.getByLabel("Voice recording")).not.toBeChecked();
+  await shot(page, "sign-up", name);
   await page.getByRole("button", { name: "Send verification code" }).click();
   await page.waitForURL("**/verify");
   await shot(page, "verify", name);
@@ -29,6 +32,13 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   expect(await page.evaluate(() => document.cookie)).not.toMatch(/c77_(at|rt|otp)/);
   await page.getByLabel("Role you’re preparing for").fill("Frontend Developer");
   await page.getByText("Mid level").click();
+  await page.getByRole("button", { name: /Continue/ }).click();
+  await expect(page.getByText("Choose one.")).toBeVisible();
+  await expect(page.getByLabel("Role you’re preparing for")).toHaveValue("Frontend Developer");
+  await page.getByText("Professional", { exact: true }).click();
+  await expect(page.getByText("Choose one.")).toBeHidden();
+  await page.getByText("AI processing", { exact: true }).click();
+  await expect(page.getByLabel("AI processing")).toBeChecked();
   await shot(page, "onboarding", name);
   await page.getByRole("button", { name: /Continue/ }).click();
 

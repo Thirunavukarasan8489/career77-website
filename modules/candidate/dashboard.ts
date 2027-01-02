@@ -1,5 +1,5 @@
 import "server-only";
-import type { UserDoc } from "./user.model";
+import type { CandidateDoc } from "./candidate.model";
 import { getBalance } from "@/modules/credit/credit.controller";
 import { listReports } from "@/modules/report/report.controller";
 import { voiceAvailable } from "@/modules/interview/interview.controller";
@@ -14,13 +14,13 @@ import { LEVELS } from "./candidate.schema";
 
 const ORDINALS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
 
-export async function getDashboard(user: UserDoc) {
-  const userId = String(user._id);
-  const role = user.targetRole ?? "";
+export async function getDashboard(candidate: CandidateDoc) {
+  const candidateId = String(candidate._id);
+  const role = candidate.targetRoleName ?? "";
   const voiceOpen = voiceAvailable();
   const [credits, sub, versions, reports, skills, roadmap, notifications, cost] = await Promise.all([
-    getBalance(userId), getSubscription(userId), listVersions(userId), listReports(userId), getSkillProgress(userId, role || undefined),
-    getRoadmap(userId), listNotifications(userId, 3), findCost(voiceOpen ? "interview_voice" : "interview_text"),
+    getBalance(candidateId), getSubscription(candidateId), listVersions(candidateId), listReports(candidateId), getSkillProgress(candidateId, role || undefined),
+    getRoadmap(candidateId), listNotifications(candidateId, 3), findCost(voiceOpen ? "interview_voice" : "interview_text"),
   ]);
   const ready = versions.filter((v) => v.status === "ready");
   const latest = ready[0];
@@ -32,7 +32,7 @@ export async function getDashboard(user: UserDoc) {
     headline: done === 0 ? `Ready for your first ${role} interview?` : nth ? `Ready for round ${nth} of ${role}?` : `Ready for another round of ${role}?`,
     facts: [
       latest ? `Resume v${latest.number}` : "No resume yet",
-      LEVELS.find((l) => l.value === user.level)?.label ?? "Fresher",
+      LEVELS.find((l) => l.value === candidate.level)?.label ?? "Fresher",
       `${PLANS.full.durationMin} min · ${PLANS.full.rounds.length} rounds`,
       ...(cost === null ? [] : [`≈ ${cost} credits`]),
     ],

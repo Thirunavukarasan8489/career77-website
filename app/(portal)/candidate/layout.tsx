@@ -7,6 +7,6 @@ export const metadata: Metadata = { robots: { index: false, follow: false } };
 export const instant = false;
 
 export default async function PortalLayout({ children }: LayoutProps<"/candidate">) {
-  await requirePage({ onboarded: false });
+  await requirePage({ onboarded: false, allowOnHold: true });
   return children;
 }

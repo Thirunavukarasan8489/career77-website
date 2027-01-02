@@ -4,12 +4,13 @@ import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 
 export interface SessionDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   /** SHA-256 of the current refresh token. The token itself is never stored. */
   tokenHash: string;
   previousHash?: string;
   rotatedAt?: Date;
   device: string;
+  /** Set at sign-in and never moved, so a session ends on this day even when it is used all the time. */
   expiresAt: Date;
   revokedAt?: Date;
   revokedReason?: string;
@@ -18,7 +19,7 @@ export interface SessionDoc {
 
 const schema = new Schema<SessionDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     tokenHash: { type: String, required: true },
     previousHash: String,
     rotatedAt: Date,
@@ -29,7 +30,7 @@ const schema = new Schema<SessionDoc>(
   },
   { timestamps: true, collection: "sessions" },
 );
-schema.index({ userId: 1, revokedAt: 1 });
+schema.index({ candidateId: 1, revokedAt: 1 });
 schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
 
 /** One document is one token family: every rotation updates it, and revoking it ends them all. */

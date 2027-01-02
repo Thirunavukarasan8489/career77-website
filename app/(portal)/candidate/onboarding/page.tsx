@@ -12,16 +12,16 @@ import { candidatePath } from "@/lib/site";
 export const metadata: Metadata = { title: "Set up your practice" };
 
 export default async function OnboardingPage() {
-  const { userId, user } = await requirePage({ onboarded: false });
-  if (user.onboardedAt) redirect(candidatePath("/dashboard"));
-  const consents = await getConsents(userId);
+  const { candidateId, candidate } = await requirePage({ onboarded: false });
+  if (candidate.onboardedAt) redirect(candidatePath("/dashboard"));
+  const consents = await getConsents(candidateId);
   return (
     <div className="flex min-h-dvh flex-col items-center px-5 pb-16 pt-[21px]">
       <Logo />
       <main id="main" className="flex w-full flex-col items-center">
         <AuthTitle mark="practice.">Set up your</AuthTitle>
         <div className={authCard}>
-          <OnboardingForm profile={toProfile(user)} roles={ROLES.map((r) => r.name)} consents={consents} />
+          <OnboardingForm profile={toProfile(candidate)} roles={ROLES.map((r) => r.name)} consents={consents} />
         </div>
       </main>
     </div>

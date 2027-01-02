@@ -2,7 +2,7 @@ import "server-only";
 import { connection, NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { connectMongo } from "@/config/database";
-import { getSessionFromRequest, type AuthSession } from "@/modules/auth/session";
+import { getSessionFromRequest, isOnHold, onHoldError, type AuthSession } from "@/modules/auth/session";
 import { readBody } from "./request-body";
 import { verifyCsrf } from "./csrf";
 import { AppError } from "@/utils/errors";
@@ -12,7 +12,13 @@ import { limitWrites, rateLimit, type LimitRule } from "./rate-limit";
 
 type Auth = "required" | "none";
 
-type Options<A extends Auth, B extends z.ZodType> = { auth: A; body?: B; limit?: LimitRule };
+type Options<A extends Auth, B extends z.ZodType> = {
+  auth: A;
+  body?: B;
+  limit?: LimitRule;
+  /** Only for what a suspended candidate needs to finish a running interview. */
+  allowOnHold?: boolean;
+};
 type Ctx<A extends Auth, B extends z.ZodType> = {
   req: NextRequest;
   body: z.infer<B>;
@@ -48,8 +54,9 @@ export function route<A extends Auth, B extends z.ZodType = z.ZodUndefined>(
 
       const session = opts.auth === "required" ? await getSessionFromRequest(req) : null;
       if (opts.auth === "required" && !session) throw new AppError(401, "UNAUTHENTICATED", "Please sign in again.");
-      if (opts.limit) await rateLimit(opts.limit, req.headers, session?.userId ?? null);
-      else if (writes) await limitWrites(req.headers, session?.userId ?? null);
+      if (session && isOnHold(session.candidate) && !opts.allowOnHold) throw onHoldError();
+      if (opts.limit) await rateLimit(opts.limit, req.headers, session?.candidateId ?? null);
+      else if (writes) await limitWrites(req.headers, session?.candidateId ?? null);
 
       const body = (opts.body ? opts.body.parse(await readJson(req)) : undefined) as z.infer<B>;
       const params = (await context.params) as Record<string, string>;

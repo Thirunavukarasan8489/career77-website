@@ -4,7 +4,7 @@ import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 
 export interface SubscriptionDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   planCode: string;
   status: "active" | "cancelled";
   periodStart: Date;
@@ -16,7 +16,7 @@ export interface SubscriptionDoc {
 
 const schema = new Schema<SubscriptionDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     planCode: { type: String, required: true },
     status: { type: String, enum: ["active", "cancelled"], default: "active" },
     periodStart: { type: Date, required: true },
@@ -25,7 +25,7 @@ const schema = new Schema<SubscriptionDoc>(
   },
   { timestamps: true, collection: "subscriptions" },
 );
-schema.index({ userId: 1 }, { unique: true });
+schema.index({ candidateId: 1 }, { unique: true });
 schema.index({ status: 1, periodEnd: 1 });
 
 export const Subscription = defineModel<SubscriptionDoc>("Subscription", schema);

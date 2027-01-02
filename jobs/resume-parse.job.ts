@@ -1,7 +1,7 @@
 import "server-only";
 import { Resume, type ResumeDoc } from "@/modules/resume/resume.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
-import { User } from "@/modules/candidate/user.model";
+import { Candidate } from "@/modules/candidate/candidate.model";
 import { reverse } from "@/modules/credit/credit.controller";
 import { notify } from "@/modules/notification/notification.controller";
 import { checkFile, extractText, ResumeFileError } from "@/modules/resume/resume-file";
@@ -16,7 +16,7 @@ export async function resumeParse({ resumeId }: { resumeId: string }): Promise<v
   if (!doc || doc.status !== "processing") return;
 
   // A retry after the version was saved continues from there.
-  const existing = await ResumeVersion.findOne({ userId: doc.userId, reservationId: doc.reservationId }).select("_id").lean();
+  const existing = await ResumeVersion.findOne({ candidateId: doc.candidateId, reservationId: doc.reservationId }).select("_id").lean();
   let versionId = existing && String(existing._id);
   if (!versionId) {
     const kind = doc.storageKey.endsWith(".pdf") ? "pdf" : "docx";
@@ -26,9 +26,9 @@ export async function resumeParse({ resumeId }: { resumeId: string }): Promise<v
     if (!content.experience.length && !content.projects.length && !content.skills.length && !content.education.length) {
       throw new ResumeFileError("That doesn't look like a resume. Check the file and try again.");
     }
-    const user = await User.findById(doc.userId).select("targetRole").lean();
+    const candidate = await Candidate.findById(doc.candidateId).select("targetRoleName").lean();
     versionId = await addVersion({
-      userId: doc.userId, resumeId: doc._id, label: "Uploaded resume", targetRole: user?.targetRole, status: "processing", reservationId: doc.reservationId, content, facts: [],
+      candidateId: doc.candidateId, resumeId: doc._id, label: "Uploaded resume", targetRole: candidate?.targetRoleName, status: "processing", reservationId: doc.reservationId, content, facts: [],
     });
   }
   await enqueue("resumeAnalyse", { versionId });
@@ -39,5 +39,5 @@ export async function failParse({ resumeId }: { resumeId: string }, err: unknown
   const doc = await Resume.findOneAndUpdate({ _id: resumeId, status: "processing" }, { $set: { status: "failed", failure } }).lean<ResumeDoc>();
   if (!doc) return;
   if (doc.reservationId) await reverse(doc.reservationId, "resume_parse_failed");
-  await notify(String(doc.userId), "We couldn't read your resume. Your credits are back.", candidatePath("/resume"));
+  await notify(String(doc.candidateId), "We couldn't read your resume. Your credits are back.", candidatePath("/resume"));
 }

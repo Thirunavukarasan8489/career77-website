@@ -5,7 +5,7 @@ import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 export type LedgerType = "plan_allocation" | "ai_consumption" | "refund" | "admin_adjustment" | "expiry" | "purchase";
 export interface CreditLedgerDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   type: LedgerType;
   amount: number;
   status: "reserved" | "posted" | "reversed";
@@ -22,7 +22,7 @@ export interface CreditLedgerDoc {
 
 const schema = new Schema<CreditLedgerDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     type: { type: String, enum: ["plan_allocation", "ai_consumption", "refund", "admin_adjustment", "expiry", "purchase"], required: true },
     amount: { type: Number, required: true, validate: { validator: Number.isInteger, message: "Credits are whole numbers" } },
     status: { type: String, enum: ["reserved", "posted", "reversed"], required: true },
@@ -35,7 +35,7 @@ const schema = new Schema<CreditLedgerDoc>(
   },
   { timestamps: { createdAt: true, updatedAt: false }, collection: "creditLedger" },
 );
-schema.index({ userId: 1, createdAt: -1 });
+schema.index({ candidateId: 1, createdAt: -1 });
 schema.index({ status: 1, expiresAt: 1 });
 schema.index({ sourceKey: 1 }, { unique: true, partialFilterExpression: { sourceKey: { $type: "string" } } });
 

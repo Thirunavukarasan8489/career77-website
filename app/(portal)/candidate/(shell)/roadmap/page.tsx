@@ -10,8 +10,8 @@ import { candidatePath } from "@/lib/site";
 export const metadata: Metadata = { title: "Roadmap" };
 
 export default async function RoadmapPage() {
-  const { userId } = await requirePage();
-  const items = (await getRoadmap(userId)).sort((a, b) => Number(a.complete) - Number(b.complete));
+  const { candidateId } = await requirePage();
+  const items = (await getRoadmap(candidateId)).sort((a, b) => Number(a.complete) - Number(b.complete));
   return (
     <>
       <PageHead title="Your roadmap" action={<ButtonLink href={candidatePath("/training")} variant="outline">All lessons</ButtonLink>}>Short lessons picked from your interview reports.</PageHead>

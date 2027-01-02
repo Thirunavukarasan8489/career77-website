@@ -6,7 +6,7 @@ import { Payment } from "@/modules/payment/payment.model";
 import { Report } from "@/modules/report/report.model";
 import { Resume } from "@/modules/resume/resume.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
-import { User } from "@/modules/candidate/user.model";
+import { Candidate } from "@/modules/candidate/candidate.model";
 import { pdfExport } from "@/jobs/pdf-export.job";
 import { recordConsent } from "@/modules/candidate/consent";
 import { deleteAccount, exportData } from "@/modules/candidate/candidate.controller";
@@ -19,14 +19,14 @@ import { addWeakSkills, completeLesson, getRoadmap, submitQuiz } from "@/modules
 import { getSkillProgress } from "@/modules/skill/skill.controller";
 import { writeLocal } from "@/utils/storage";
 import { getTraining } from "@/modules/training/training.controller";
-import { code, makeUser, status, withDatabase } from "./helpers";
+import { code, makeCandidate, status, withDatabase } from "./helpers";
 
 withDatabase();
 
 async function person() {
-  const u = await makeUser();
-  await recordConsent(u.id, "ai_processing", true, "signup");
-  await grant({ userId: u.id, type: "purchase", amount: 100, reason: "test", sourceKey: `s:${u.id}` });
+  const u = await makeCandidate();
+  await recordConsent(u.id, "ai_processing", true, "sign_up");
+  await grant({ candidateId: u.id, type: "purchase", amount: 100, reason: "test", sourceKey: `s:${u.id}` });
   return u;
 }
 
@@ -40,11 +40,11 @@ function makePdf(lines = LINES): Promise<Buffer> {
     doc.end();
   });
 }
-async function upload(userId: string, file: Buffer) {
-  const { resumeId } = await createUpload(userId, { fileName: "cv.pdf", contentType: "application/pdf", size: file.length });
+async function upload(candidateId: string, file: Buffer) {
+  const { resumeId } = await createUpload(candidateId, { fileName: "cv.pdf", contentType: "application/pdf", size: file.length });
   const doc = await Resume.findById(resumeId).lean();
   await writeLocal(doc!.storageKey, file);
-  await confirmUpload(userId, resumeId, "first");
+  await confirmUpload(candidateId, resumeId, "first");
   return resumeId;
 }
 const settled = (id: string, resumeId: string) => vi.waitFor(async () => expect((await getResumeStatus(id, resumeId)).status).not.toBe("processing"), { timeout: 15_000, interval: 100 });
@@ -80,13 +80,13 @@ describe("resume", () => {
     await vi.waitFor(async () => expect(await getBalance(id)).toBe(100));
   });
   it("needs AI consent", async () => {
-    const { id } = await makeUser();
+    const { id } = await makeCandidate();
     expect(await code(createUpload(id, { fileName: "cv.pdf", contentType: "application/pdf", size: 10 }))).toBe("AI_CONSENT_REQUIRED");
   });
 });
 
 /** Names of the files that are really stored for this person. */
-const stored = (kind: "exports" | "resumes", userId: string) => readdir(`.data/storage/${kind}/${userId}`).catch(() => [] as string[]);
+const stored = (kind: "exports" | "resumes", candidateId: string) => readdir(`.data/storage/${kind}/${candidateId}`).catch(() => [] as string[]);
 
 describe("files that are left behind", () => {
   async function exported() {
@@ -137,8 +137,8 @@ describe("files that are left behind", () => {
 describe("interview", () => {
   const answer = "First I measured the page because it felt slow, then I split the bundle so that the chart loaded later, and as a result the table appeared at once. After that I added a check so it would stay fast.";
   const input = { role: "Frontend Developer", level: "mid", mode: "text", type: "full" } as const;
-  async function drain(userId: string, id: string, turnId: string, text = answer) {
-    const { doc, step } = await answerTurn(userId, id, { turnId, answer: text, spoken: false });
+  async function drain(candidateId: string, id: string, turnId: string, text = answer) {
+    const { doc, step } = await answerTurn(candidateId, id, { turnId, answer: text, spoken: false });
     for await (const e of continueInterview(doc, step)) void e;
   }
 
@@ -157,7 +157,7 @@ describe("interview", () => {
     expect(view.transcript).toHaveLength(6);
     expect(await code(answerTurn(id, a.id, { turnId: firstTurn, answer: "again", spoken: false }))).toBe("INTERVIEW_ENDED");
     await vi.waitFor(async () => expect((await getInterview(id, a.id)).status).toBe("complete"), { timeout: 10_000 });
-    expect(await Report.countDocuments({ userId: id })).toBe(1);
+    expect(await Report.countDocuments({ candidateId: id })).toBe(1);
     expect(await getBalance(id)).toBe(85);
 
     const report = await getReport(id, (await getInterview(id, a.id)).reportId!);
@@ -205,10 +205,10 @@ describe("other people's data", () => {
     const b = await person();
     await settled(a.id, await upload(a.id, await makePdf()));
     const version = String((await latestReady(a.id))!._id);
-    const resume = String((await Resume.findOne({ userId: a.id }).lean())!._id);
+    const resume = String((await Resume.findOne({ candidateId: a.id }).lean())!._id);
     const { id: iv } = await createInterview(a.id, { role: "Data Analyst", level: "mid", mode: "text", type: "hr" }, "key-7");
-    const report = await Report.create({ userId: a.id, interviewId: iv, role: "x", mode: "text", type: "hr", durationMin: 1, overall: 5, headline: "x", rounds: [], items: [], metrics: { wpm: null, words: 0, fillers: 0, topFiller: null, topFillerCount: 0 }, skills: [] });
-    await Payment.create({ userId: a.id, orderId: "mine", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid", invoiceKey: "invoices/x.pdf" });
+    const report = await Report.create({ candidateId: a.id, interviewId: iv, role: "x", mode: "text", type: "hr", durationMin: 1, overall: 5, headline: "x", rounds: [], items: [], metrics: { wpm: null, words: 0, fillers: 0, topFiller: null, topFillerCount: 0 }, skills: [] });
+    await Payment.create({ candidateId: a.id, orderId: "mine", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid", invoiceKey: "invoices/x.pdf" });
     const turnId = (await getInterview(a.id, iv)).turnId!;
 
     const tries = [
@@ -224,7 +224,7 @@ describe("other people's data", () => {
 
 describe("training", () => {
   it("completes a module only with every lesson and every answer right", async () => {
-    const { id } = await makeUser();
+    const { id } = await makeCandidate();
     const t = (await getTraining("error-handling"))!;
     const right = t.quiz.map((q) => q.answer);
     expect((await submitQuiz(id, t.slug, right)).correct).toBe(t.quiz.length);
@@ -239,18 +239,18 @@ describe("account", () => {
   it("exports everything and then deletes content and identity", async () => {
     const a = await person();
     await settled(a.id, await upload(a.id, await makePdf()));
-    await Payment.create({ userId: a.id, orderId: "kept", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid" });
+    await Payment.create({ candidateId: a.id, orderId: "kept", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid" });
     const data = await exportData(a.id);
-    expect(data.profile?.email).toBe(a.user.email);
+    expect(data.profile?.email).toBe(a.candidate.email);
     expect(data.resumeVersions).toHaveLength(1);
     expect(JSON.stringify(data)).not.toMatch(/tokenHash|storageKey|reservationId|tokenVersion/);
 
     await deleteAccount(a.id);
-    expect(await ResumeVersion.countDocuments({ userId: a.id })).toBe(0);
-    expect(await Resume.countDocuments({ userId: a.id })).toBe(0);
-    const u = await User.findById(a.id).lean();
-    expect(u).toMatchObject({ name: "Deleted account" });
-    expect(u?.email).toBeUndefined();
-    expect(await Payment.countDocuments({ userId: a.id })).toBe(1);
+    expect(await ResumeVersion.countDocuments({ candidateId: a.id })).toBe(0);
+    expect(await Resume.countDocuments({ candidateId: a.id })).toBe(0);
+    const u = await Candidate.findById(a.id).lean();
+    expect(u).toMatchObject({ name: "Deleted candidate", email: `deleted-${a.id}@deleted.invalid`, status: "deleted", contentErasedAt: expect.any(Date) });
+    expect(JSON.stringify(u)).not.toMatch(new RegExp(`${a.candidate.email}|Test|Frontend|searchWords":\\["`));
+    expect(await Payment.countDocuments({ candidateId: a.id })).toBe(1);
   });
 });

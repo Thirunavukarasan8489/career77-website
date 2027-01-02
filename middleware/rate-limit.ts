@@ -4,7 +4,7 @@ import { env } from "@/config/env";
 import { AppError } from "@/utils/errors";
 import { sha256 } from "@/utils/ids";
 
-export type LimitRule = { key: string; max: number; windowSec: number; by: "ip" | "user" };
+export type LimitRule = { key: string; max: number; windowSec: number; by: "ip" | "candidate" };
 
 /**
  * Proxies append the address they saw, so the trustworthy entry is counted from the right.
@@ -17,12 +17,30 @@ export function clientIp(headers: Headers): string {
   return chain[Math.max(0, chain.length - hops)] ?? "direct";
 }
 
+/** One home or phone gets a whole /64 block of IPv6 addresses, so the block counts as one address. */
+export function limitAddress(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head = "", tail] = ip.toLowerCase().split("::");
+  const start = head ? head.split(":") : [];
+  const end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/** The visitor's address for counting. Use clientIp() where the real one is needed. */
+export const visitorAddress = (headers: Headers) => limitAddress(clientIp(headers));
+
+const waitText = (sec: number) => {
+  const minutes = Math.ceil(sec / 60);
+  if (minutes <= 1) return "a minute";
+  return minutes < 90 ? `${minutes} minutes` : `${Math.ceil(minutes / 60)} hours`;
+};
+
 export async function limitBy(key: string, id: string, max: number, windowSec: number): Promise<void> {
   // The id may be an email or an IP address, so only its hash is stored.
   const { count, ttl } = await kv().hit(`rl:${key}:${sha256(id).slice(0, 32)}`, windowSec);
   if (count > max) {
-    const mins = Math.ceil(ttl / 60);
-    throw new AppError(429, "RATE_LIMITED", `Too many tries. Please wait ${mins <= 1 ? "a minute" : `${mins} minutes`} and try again.`, ttl);
+    throw new AppError(429, "RATE_LIMITED", `Too many tries. Please wait ${waitText(ttl)} and try again.`, ttl);
   }
 }
 
@@ -30,11 +48,11 @@ export async function limitBy(key: string, id: string, max: number, windowSec: n
  * For every change that has no limit of its own. Without sign-in it counts by address, and a college or a
  * mobile network shares one address, so that number is higher.
  */
-export function limitWrites(headers: Headers, userId: string | null): Promise<void> {
-  return userId ? limitBy("write", `u:${userId}`, 60, 60) : limitBy("write", `ip:${clientIp(headers)}`, 300, 60);
+export function limitWrites(headers: Headers, candidateId: string | null): Promise<void> {
+  return candidateId ? limitBy("write", `u:${candidateId}`, 60, 60) : limitBy("write", `ip:${visitorAddress(headers)}`, 300, 60);
 }
 
-export function rateLimit(rule: LimitRule, headers: Headers, userId: string | null): Promise<void> {
-  const id = rule.by === "user" && userId ? `u:${userId}` : `ip:${clientIp(headers)}`;
+export function rateLimit(rule: LimitRule, headers: Headers, candidateId: string | null): Promise<void> {
+  const id = rule.by === "candidate" && candidateId ? `u:${candidateId}` : `ip:${visitorAddress(headers)}`;
   return limitBy(rule.key, id, rule.max, rule.windowSec);
 }

@@ -18,7 +18,7 @@ export interface ReportItem {
 }
 export interface ReportDoc {
   _id: Id;
-  userId: Id;
+  candidateId: Id;
   interviewId: Id;
   role: string;
   mode: "text" | "voice";
@@ -37,7 +37,7 @@ export interface ReportDoc {
 
 const schema = new Schema<ReportDoc>(
   {
-    userId: { type: ObjectId, required: true },
+    candidateId: { type: ObjectId, required: true },
     interviewId: { type: ObjectId, required: true },
     role: String,
     mode: String,
@@ -54,7 +54,7 @@ const schema = new Schema<ReportDoc>(
   },
   { timestamps: true, collection: "reports" },
 );
-schema.index({ userId: 1, createdAt: -1 });
+schema.index({ candidateId: 1, createdAt: -1 });
 schema.index({ interviewId: 1 }, { unique: true });
 
 export const Report = defineModel<ReportDoc>("Report", schema);

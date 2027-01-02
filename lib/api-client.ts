@@ -19,7 +19,7 @@ function csrf(): string {
   return m?.[1] ? decodeURIComponent(m[1]) : "";
 }
 
-type Init = { method?: "GET" | "POST"; body?: unknown; idempotencyKey?: string; signal?: AbortSignal };
+type Init = { method?: "GET" | "POST" | "PATCH"; body?: unknown; idempotencyKey?: string; signal?: AbortSignal };
 
 async function send(path: string, init: Init): Promise<Response> {
   const method = init.method ?? "GET";
@@ -29,10 +29,10 @@ async function send(path: string, init: Init): Promise<Response> {
       signal: init.signal,
       cache: "no-store",
       headers: {
-        ...(method === "POST" ? { "content-type": "application/json", "x-csrf-token": csrf() } : {}),
+        ...(method !== "GET" ? { "content-type": "application/json", "x-csrf-token": csrf() } : {}),
         ...(init.idempotencyKey ? { "idempotency-key": init.idempotencyKey } : {}),
       },
-      body: method === "POST" ? JSON.stringify(init.body ?? {}) : undefined,
+      body: method !== "GET" ? JSON.stringify(init.body ?? {}) : undefined,
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") throw err;

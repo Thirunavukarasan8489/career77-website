@@ -1,12 +1,12 @@
 import "server-only";
 import { isDuplicateKey, withTransaction, op } from "@/config/database";
 import { Payment, type PaymentDoc } from "./payment.model";
-import type { UserDoc } from "@/modules/candidate/user.model";
+import type { CandidateDoc } from "@/modules/candidate/candidate.model";
 import { WebhookEvent } from "./webhook-event.model";
 import { env } from "@/config/env";
 import { rupees } from "@/lib/utils";
 import { enqueue } from "@/jobs/queue";
-import { audit } from "@/modules/audit-log/audit-log.controller";
+import { recordActivity } from "@/modules/activity-log/activity-log.controller";
 import { postCredit } from "@/modules/credit/credit-ledger";
 import { clearBalanceCache } from "@/modules/credit/credit.controller";
 import { notify } from "@/modules/notification/notification.controller";
@@ -20,19 +20,19 @@ import { createOrder, fetchOrder } from "./cashfree";
 import { candidatePath } from "@/lib/site";
 
 /** The price comes from the plan on the server. The browser only says which plan. */
-export async function startOrder(user: UserDoc, planCode: string, phone?: string) {
+export async function startOrder(candidate: CandidateDoc, planCode: string, phone?: string) {
   const plan = await getPlan(planCode);
   if (!plan || plan.code === "free") throw notFound();
   if (!plan.pricePaise || plan.monthlyCredits === null) throw new AppError(503, "PRICE_NOT_SET", "This plan isn't on sale yet. Please check back soon.");
-  const contact = user.phone ?? (phone ? `+91${phone.slice(-10)}` : undefined);
+  const contact = candidate.phone ?? (phone ? `+91${phone.slice(-10)}` : undefined);
   if (!contact) throw new AppError(400, "PHONE_REQUIRED", "Add a mobile number for the payment.");
 
-  const userId = String(user._id);
+  const candidateId = String(candidate._id);
   const orderId = `c77_${Date.now().toString(36)}_${newId()}`;
-  await Payment.create({ userId, orderId, planCode: plan.code, planName: plan.name, kind: plan.kind, amountPaise: plan.pricePaise, credits: plan.monthlyCredits });
+  await Payment.create({ candidateId, orderId, planCode: plan.code, planName: plan.name, kind: plan.kind, amountPaise: plan.pricePaise, credits: plan.monthlyCredits });
   try {
     const order = await createOrder({
-      orderId, amountPaise: plan.pricePaise, userId, phone: contact, email: user.email, name: user.name,
+      orderId, amountPaise: plan.pricePaise, candidateId, phone: contact, email: candidate.email, name: candidate.name,
       returnUrl: `${env.SITE_URL}${candidatePath(`/billing/return?order=${orderId}`)}`,
       notifyUrl: `${env.SITE_URL}/api/webhooks/cashfree`,
     });
@@ -51,20 +51,20 @@ const view = (p: PaymentDoc): PaymentView => ({
   orderId: p.orderId, planName: p.planName, amount: rupees(p.amountPaise), status: p.status, at: (p.paidAt ?? p.createdAt).toISOString(), invoice: Boolean(p.invoiceKey),
 });
 
-export async function getPayment(userId: string, orderId: string): Promise<PaymentView> {
-  const p = await Payment.findOne({ orderId, userId }).lean<PaymentDoc>();
+export async function getPayment(candidateId: string, orderId: string): Promise<PaymentView> {
+  const p = await Payment.findOne({ orderId, candidateId }).lean<PaymentDoc>();
   if (!p) throw notFound();
   return view(p);
 }
 
-export async function receiptUrl(userId: string, orderId: string): Promise<string> {
-  const p = await Payment.findOne({ orderId, userId, status: "paid" }).select("invoiceKey").lean();
+export async function receiptUrl(candidateId: string, orderId: string): Promise<string> {
+  const p = await Payment.findOne({ orderId, candidateId, status: "paid" }).select("invoiceKey").lean();
   if (!p?.invoiceKey) throw notFound();
   return downloadUrl(p.invoiceKey, `career77-receipt-${orderId}.pdf`);
 }
 
-export async function listPayments(userId: string): Promise<PaymentView[]> {
-  const rows = await Payment.find({ userId, status: op({ $ne: "created" }) }).sort({ createdAt: -1 }).limit(50).lean<PaymentDoc[]>();
+export async function listPayments(candidateId: string): Promise<PaymentView[]> {
+  const rows = await Payment.find({ candidateId, status: op({ $ne: "created" }) }).sort({ createdAt: -1 }).limit(50).lean<PaymentDoc[]>();
   return rows.map(view);
 }
 
@@ -87,20 +87,20 @@ export async function markPaid(orderId: string, paid: { amount: number; currency
       { session },
     );
     if (!res.modifiedCount) return null;
-    const userId = String(p.userId);
-    if (p.kind === "plan") await activatePlan(userId, p.planCode, now, session);
+    const candidateId = String(p.candidateId);
+    if (p.kind === "plan") await activatePlan(candidateId, p.planCode, now, session);
     if (p.credits > 0) {
       await postCredit(
-        { userId, type: p.kind === "plan" ? "plan_allocation" : "purchase", amount: p.credits, reason: p.kind === "plan" ? `${p.planName} plan · monthly credits` : `${p.planName} top-up`, sourceKey: `pay:${orderId}` },
+        { candidateId, type: p.kind === "plan" ? "plan_allocation" : "purchase", amount: p.credits, reason: p.kind === "plan" ? `${p.planName} plan · monthly credits` : `${p.planName} top-up`, sourceKey: `pay:${orderId}` },
         session,
       );
     }
-    return { userId, planName: p.planName };
+    return { candidateId, planName: p.planName };
   });
   if (!done) return false;
-  await clearBalanceCache(done.userId);
-  await audit("payment.paid", done.userId, { orderId });
-  await notify(done.userId, `Payment received. ${done.planName} is active.`, candidatePath("/billing"));
+  await clearBalanceCache(done.candidateId);
+  await recordActivity("payment.paid", done.candidateId, { orderId });
+  await notify(done.candidateId, `Payment received. ${done.planName} is active.`, candidatePath("/billing"));
   await enqueue("invoice", { orderId });
   return true;
 }

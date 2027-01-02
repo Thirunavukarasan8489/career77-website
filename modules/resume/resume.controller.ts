@@ -16,25 +16,25 @@ import { replaceLine } from "./resume-review";
 import { RESUME_TYPES } from "./resume.schema";
 import { overallScore, scoreSections, sectionNote } from "./resume-score";
 
-export async function createUpload(userId: string, f: { fileName: string; contentType: keyof typeof RESUME_TYPES; size: number }) {
+export async function createUpload(candidateId: string, f: { fileName: string; contentType: keyof typeof RESUME_TYPES; size: number }) {
   if (f.size > env.RESUME_MAX_MB * 1024 * 1024) throw new AppError(413, "FILE_TOO_LARGE", `Your file is over ${env.RESUME_MAX_MB} MB. Try a smaller one.`);
-  await assertAiConsent(userId);
-  const storageKey = `resumes/${userId}/${newId()}.${RESUME_TYPES[f.contentType]}`;
-  const doc = await Resume.create({ userId, ...f, storageKey });
+  await assertAiConsent(candidateId);
+  const storageKey = `resumes/${candidateId}/${newId()}.${RESUME_TYPES[f.contentType]}`;
+  const doc = await Resume.create({ candidateId, ...f, storageKey });
   return { resumeId: String(doc._id), url: await uploadUrl(storageKey, f.contentType, f.size), contentType: f.contentType };
 }
 
 /** Called once the browser has finished uploading. Holds the credits and queues the work. */
-export async function confirmUpload(userId: string, resumeId: string, key: string): Promise<{ status: string }> {
+export async function confirmUpload(candidateId: string, resumeId: string, key: string): Promise<{ status: string }> {
   if (!isObjectId(resumeId)) throw notFound();
-  const doc = await Resume.findOne({ _id: resumeId, userId }).lean<ResumeDoc>();
+  const doc = await Resume.findOne({ _id: resumeId, candidateId }).lean<ResumeDoc>();
   if (!doc) throw notFound();
   if (doc.status !== "awaiting_upload") return { status: doc.status };
-  await assertAiConsent(userId);
+  await assertAiConsent(candidateId);
   if ((await objectSize(doc.storageKey)) !== doc.size) throw new AppError(409, "UPLOAD_INCOMPLETE", "The upload didn't finish. Please try again.");
 
-  const { reservationId } = await reserve({ userId, amount: await getCost("resume_analysis"), reason: "Resume analysis", key: `resume:${resumeId}:${key}` });
-  const claimed = await Resume.updateOne({ _id: resumeId, userId, status: "awaiting_upload" }, { $set: { status: "processing", reservationId } });
+  const { reservationId } = await reserve({ candidateId, amount: await getCost("resume_analysis"), reason: "Resume analysis", key: `resume:${resumeId}:${key}` });
+  const claimed = await Resume.updateOne({ _id: resumeId, candidateId, status: "awaiting_upload" }, { $set: { status: "processing", reservationId } });
   if (!claimed.modifiedCount) {
     // Another request got here first. Give back this hold unless it is the one in use.
     const now = await Resume.findById(resumeId).select("reservationId status").lean();
@@ -45,17 +45,17 @@ export async function confirmUpload(userId: string, resumeId: string, key: strin
   return { status: "processing" };
 }
 
-export async function getResumeStatus(userId: string, resumeId: string) {
+export async function getResumeStatus(candidateId: string, resumeId: string) {
   if (!isObjectId(resumeId)) throw notFound();
-  const doc = await Resume.findOne({ _id: resumeId, userId }).select("status failure").lean();
+  const doc = await Resume.findOne({ _id: resumeId, candidateId }).select("status failure").lean();
   if (!doc) throw notFound();
   return { status: doc.status, failure: doc.failure ?? null };
 }
 
 /** Version numbers are unique per person. Two workers racing for one simply try the next number. */
-export async function addVersion(v: Pick<ResumeVersionDoc, "userId" | "resumeId" | "label" | "content"> & Partial<ResumeVersionDoc>): Promise<string> {
+export async function addVersion(v: Pick<ResumeVersionDoc, "candidateId" | "resumeId" | "label" | "content"> & Partial<ResumeVersionDoc>): Promise<string> {
   for (let i = 0; i < 5; i++) {
-    const last = await ResumeVersion.findOne({ userId: v.userId }).sort({ number: -1 }).select("number").lean();
+    const last = await ResumeVersion.findOne({ candidateId: v.candidateId }).sort({ number: -1 }).select("number").lean();
     try {
       return String((await ResumeVersion.create({ ...v, number: (last?.number ?? 0) + 1 }))._id);
     } catch (err) {
@@ -65,17 +65,17 @@ export async function addVersion(v: Pick<ResumeVersionDoc, "userId" | "resumeId"
   throw new Error("could not number the resume version");
 }
 
-export async function createTailored(userId: string, role: string, key: string): Promise<string> {
-  await assertAiConsent(userId);
-  const base = await ResumeVersion.findOne({ userId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
+export async function createTailored(candidateId: string, role: string, key: string): Promise<string> {
+  await assertAiConsent(candidateId);
+  const base = await ResumeVersion.findOne({ candidateId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
   if (!base) throw new AppError(409, "NO_RESUME", "Upload a resume first.");
-  const { reservationId, reused } = await reserve({ userId, amount: await getCost("resume_analysis"), reason: `Resume tailored for ${role}`, key: `tailor:${key}` });
+  const { reservationId, reused } = await reserve({ candidateId, amount: await getCost("resume_analysis"), reason: `Resume tailored for ${role}`, key: `tailor:${key}` });
   if (reused) {
-    const made = await ResumeVersion.findOne({ userId, reservationId }).select("_id").lean();
+    const made = await ResumeVersion.findOne({ candidateId, reservationId }).select("_id").lean();
     if (made) return String(made._id);
   }
   try {
-    const id = await addVersion({ userId: base.userId, resumeId: base.resumeId, label: `Tailored for ${role}`, targetRole: role, status: "processing", reservationId, content: base.content, facts: base.facts });
+    const id = await addVersion({ candidateId: base.candidateId, resumeId: base.resumeId, label: `Tailored for ${role}`, targetRole: role, status: "processing", reservationId, content: base.content, facts: base.facts });
     await enqueue("resumeAnalyse", { versionId: id });
     return id;
   } catch (err) {
@@ -84,9 +84,9 @@ export async function createTailored(userId: string, role: string, key: string):
   }
 }
 
-async function load(userId: string, versionId: string) {
+async function load(candidateId: string, versionId: string) {
   if (!isObjectId(versionId)) throw notFound();
-  const doc = await ResumeVersion.findOne({ _id: versionId, userId, status: "ready" });
+  const doc = await ResumeVersion.findOne({ _id: versionId, candidateId, status: "ready" });
   if (!doc) throw notFound();
   return doc;
 }
@@ -107,8 +107,8 @@ async function removePdf(key: string | undefined): Promise<void> {
   if (key) await deleteObject(key).catch((err: unknown) => logger.warn({ err }, "old resume PDF could not be deleted"));
 }
 
-export async function decideSuggestion(userId: string, versionId: string, sid: string, d: { action: "accept" | "reject" } | { action: "edit"; text: string }) {
-  const doc = await load(userId, versionId);
+export async function decideSuggestion(candidateId: string, versionId: string, sid: string, d: { action: "accept" | "reject" } | { action: "edit"; text: string }) {
+  const doc = await load(candidateId, versionId);
   const s = doc.suggestions.find((x) => x.id === sid);
   if (!s) throw notFound();
   if (s.status !== "open") return { status: s.status, score: doc.score };
@@ -132,8 +132,8 @@ export async function decideSuggestion(userId: string, versionId: string, sid: s
 }
 
 /** Adds the candidate's own words to the matching section. The AI does not rewrite them here. */
-export async function answerMissing(userId: string, versionId: string, missingId: string, answer: string): Promise<void> {
-  const doc = await load(userId, versionId);
+export async function answerMissing(candidateId: string, versionId: string, missingId: string, answer: string): Promise<void> {
+  const doc = await load(candidateId, versionId);
   const m = doc.missing.find((x) => x.id === missingId);
   if (!m) throw notFound();
   if (m.status === "answered") return;
@@ -163,17 +163,17 @@ export async function answerMissing(userId: string, versionId: string, missingId
   await removePdf(oldPdf);
 }
 
-export async function requestPdf(userId: string, versionId: string): Promise<void> {
-  const doc = await load(userId, versionId);
+export async function requestPdf(candidateId: string, versionId: string): Promise<void> {
+  const doc = await load(candidateId, versionId);
   if (doc.pdf && doc.pdf.status !== "failed") return;
   // The name is saved first, so a repeated job writes the same file again instead of leaving one behind.
-  await ResumeVersion.updateOne({ _id: doc._id, userId }, { $set: { pdf: { status: "processing", key: `exports/${userId}/${newId()}.pdf` } } });
+  await ResumeVersion.updateOne({ _id: doc._id, candidateId }, { $set: { pdf: { status: "processing", key: `exports/${candidateId}/${newId()}.pdf` } } });
   await removePdf(doc.pdf?.key);
   await enqueue("pdfExport", { versionId });
 }
 
-export async function getPdf(userId: string, versionId: string) {
-  const doc = await load(userId, versionId);
+export async function getPdf(candidateId: string, versionId: string) {
+  const doc = await load(candidateId, versionId);
   if (doc.pdf?.status === "ready" && doc.pdf.key) return { status: "ready" as const, url: await downloadUrl(doc.pdf.key, `${doc.content.name || "resume"}-v${doc.number}.pdf`) };
   return { status: doc.pdf?.status ?? ("none" as const), message: doc.pdf?.failure ?? null };
 }
@@ -203,22 +203,22 @@ function toView(v: ResumeVersionDoc): ResumeView {
   };
 }
 
-export async function getVersion(userId: string, versionId: string): Promise<ResumeView | null> {
+export async function getVersion(candidateId: string, versionId: string): Promise<ResumeView | null> {
   if (!isObjectId(versionId)) return null;
-  const v = await ResumeVersion.findOne({ _id: versionId, userId }).lean<ResumeVersionDoc>();
+  const v = await ResumeVersion.findOne({ _id: versionId, candidateId }).lean<ResumeVersionDoc>();
   return v ? toView(v) : null;
 }
 
-export async function listVersions(userId: string) {
-  const rows = await ResumeVersion.find({ userId }).sort({ number: -1 }).select("number label status score").limit(50).lean();
+export async function listVersions(candidateId: string) {
+  const rows = await ResumeVersion.find({ candidateId }).sort({ number: -1 }).select("number label status score").limit(50).lean();
   return rows.map((r) => ({ id: String(r._id), number: r.number, label: r.label, status: r.status, score: r.score }));
 }
 
-export async function latestReady(userId: string): Promise<ResumeVersionDoc | null> {
-  return ResumeVersion.findOne({ userId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
+export async function latestReady(candidateId: string): Promise<ResumeVersionDoc | null> {
+  return ResumeVersion.findOne({ candidateId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
 }
 
-export async function pendingUpload(userId: string) {
-  const r = await Resume.findOne({ userId, status: op({ $ne: "awaiting_upload" }) }).sort({ createdAt: -1 }).select("status failure").lean();
+export async function pendingUpload(candidateId: string) {
+  const r = await Resume.findOne({ candidateId, status: op({ $ne: "awaiting_upload" }) }).sort({ createdAt: -1 }).select("status failure").lean();
   return r && r.status !== "ready" ? { id: String(r._id), status: r.status, failure: r.failure ?? null } : null;
 }

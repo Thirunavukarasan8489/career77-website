@@ -11,8 +11,8 @@ import { listNotifications } from "@/modules/notification/notification.controlle
 export const metadata: Metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
-  const { userId } = await requirePage();
-  const items = await listNotifications(userId);
+  const { candidateId } = await requirePage();
+  const items = await listNotifications(candidateId);
   const unread = items.some((n) => !n.read);
   return (
     <>
