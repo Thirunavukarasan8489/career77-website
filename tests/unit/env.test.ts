@@ -13,7 +13,7 @@ async function start(values: Record<string, string>) {
   for (const name of [...SECRETS, "MONGODB_URI", "DEMO_HOSTS", "LOCAL_PREVIEW"]) vi.stubEnv(name, "");
   for (const [k, v] of Object.entries(values)) vi.stubEnv(k, v);
   vi.resetModules();
-  const { validateEnv } = await import("@/lib/env");
+  const { validateEnv } = await import("@/config/env");
   return validateEnv();
 }
 const demo = { NODE_ENV: "production", DEMO_MODE: "1", SITE_URL: "https://preview-of-the-site.vercel.app" };

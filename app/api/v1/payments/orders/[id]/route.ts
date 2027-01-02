@@ -1,5 +1,5 @@
-import { getPayment } from "@/server/payment/service";
-import { route } from "@/server/shared/route";
+import { getPayment } from "@/modules/payment/payment.controller";
+import { route } from "@/middleware/request-wrapper";
 
 /** Polled by the return page. It only reports what the verified webhook has already recorded. */
 export const GET = route({ auth: "required" }, ({ session, params }) => getPayment(session.userId, params.id ?? ""));

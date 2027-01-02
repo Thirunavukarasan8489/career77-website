@@ -2,7 +2,7 @@ import { build } from "esbuild";
 
 /** Bundles the worker and the database commands into plain Node files that need no node_modules folder. */
 await build({
-  entryPoints: { "jobs/worker": "jobs/worker.ts", "jobs/read-file.worker": "server/resume/read-file.worker.js", "scripts/db": "scripts/db.ts" },
+  entryPoints: { "jobs/worker": "jobs/worker.ts", "jobs/read-file.worker": "modules/resume/read-file.worker.js", "scripts/db": "scripts/db.ts" },
   outdir: "dist",
   bundle: true,
   platform: "node",

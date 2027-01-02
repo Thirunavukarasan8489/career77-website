@@ -5,9 +5,9 @@ import { SampleNote } from "@/components/portal/page-head";
 import { ReportAnswers } from "@/components/portal/report-answers";
 import { Card } from "@/components/ui/card";
 import { cn, shortDate } from "@/lib/utils";
-import { requirePage } from "@/server/auth/session";
-import { getReport } from "@/server/interview/reports";
-import { AppError } from "@/server/shared/errors";
+import { requirePage } from "@/modules/auth/session";
+import { getReport } from "@/modules/report/report.controller";
+import { AppError } from "@/utils/errors";
 
 export const metadata: Metadata = { title: "Interview report" };
 

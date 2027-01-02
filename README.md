@@ -48,10 +48,15 @@ Services without a real value are replaced by a local stand-in. None of these ex
 | `app/api` | REST API (`/api/v1`), Cashfree webhook, health check |
 | `components` | Interface parts |
 | `content` | Plans, questions, roles, training, FAQ and legal text |
-| `server` | Business rules, one folder per area. Never imported by browser code (a lint rule checks this) |
-| `db` | Mongoose models and connection |
-| `jobs` | Worker and job processors |
+| `modules` | Business rules, one folder per area: controller, models, schema and longer rules |
+| `middleware` | Request wrapper, CSRF, rate limit, captcha |
+| `config` | Settings, database, Redis, logger |
+| `utils` | Errors, IDs, file storage, email, PDF |
+| `jobs` | Worker, queue and one file per job |
+| `lib` | Helpers that are safe in the browser |
 | `proxy.ts`, `lib/csp.ts` | Sign-in gate and content security policy |
+
+Browser code may import only schemas, Server Actions and types from `modules`. A lint rule checks this.
 
 ## Rules to keep
 
@@ -59,7 +64,7 @@ Services without a real value are replaced by a local stand-in. None of these ex
 - The app decides the next interview question and calculates scores. The model only writes text.
 - Credits are reserved, then settled or returned. Every change has an idempotency key.
 - A payment counts only after Cashfree's signed webhook or a server-side status check, never because of the browser redirect.
-- Query operators in server code go through `op()` from `db/mongo.ts`, because `sanitizeFilter` is on.
+- Query operators in server code go through `op()` from `config/database.ts`, because `sanitizeFilter` is on.
 - Never log resume text, tokens or codes.
 
 ## Demo

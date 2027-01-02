@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { authCard, AuthTitle } from "@/components/auth/auth-title";
 import { OtpForm } from "@/components/auth/otp-form";
 import { CHALLENGE_COOKIE } from "@/lib/cookies";
-import { getChallenge, maskIdentifier } from "@/server/auth/otp";
+import { getChallenge, maskIdentifier } from "@/modules/auth/otp";
 
 export const metadata: Metadata = { title: "Enter your code" };
 export const instant = false;

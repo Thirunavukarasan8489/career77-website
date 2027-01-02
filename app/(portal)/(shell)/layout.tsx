@@ -1,8 +1,8 @@
 import { AppBar } from "@/components/portal/app-bar";
 import { BottomTabs } from "@/components/portal/bottom-tabs";
-import { requirePage } from "@/server/auth/session";
-import { getBalance } from "@/server/credits/service";
-import { unreadCount } from "@/server/notification/service";
+import { requirePage } from "@/modules/auth/session";
+import { getBalance } from "@/modules/credit/credit.controller";
+import { unreadCount } from "@/modules/notification/notification.controller";
 
 export const instant = false;
 

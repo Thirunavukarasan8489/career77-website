@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { MemoryKv } from "@/db/redis";
-import { Session } from "@/db/models/session";
-import { checkCode, createChallenge, issueCode, type Challenge } from "@/server/auth/otp";
-import { createSession, revokeAllSessions, rotateSession } from "@/server/auth/session";
-import { readRefreshToken, signAccessToken, verifyAccessToken } from "@/server/auth/tokens";
+import { MemoryKv } from "@/config/redis";
+import { Session } from "@/modules/auth/session.model";
+import { checkCode, createChallenge, issueCode, type Challenge } from "@/modules/auth/otp";
+import { createSession, revokeAllSessions, rotateSession } from "@/modules/auth/session";
+import { readRefreshToken, signAccessToken, verifyAccessToken } from "@/modules/auth/tokens";
 import { code, makeUser, withDatabase } from "./helpers";
 
 withDatabase();

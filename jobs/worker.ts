@@ -1,9 +1,9 @@
 import { Worker } from "bullmq";
-import { connectMongo } from "@/db/mongo";
-import { validateEnv } from "@/lib/env";
-import { logger } from "@/server/shared/logger";
-import { ATTEMPTS, QUEUE, queue, redisOptions, type JobName, type Jobs } from "./queues";
-import { failJob, isPermanent, runJob } from "./run";
+import { connectMongo } from "@/config/database";
+import { validateEnv } from "@/config/env";
+import { logger } from "@/config/logger";
+import { ATTEMPTS, QUEUE, queue, redisOptions, type JobName, type Jobs } from "./queue";
+import { failJob, isPermanent, runJob } from "./run-job";
 
 /** Entry for the second container: `node dist/jobs/worker.js`. */
 async function main() {

@@ -9,7 +9,7 @@ import { TextField, Toggle } from "@/components/ui/field";
 import { api, ApiError, errorText } from "@/lib/api-client";
 import { clientEnv } from "@/lib/env.client";
 import { cn } from "@/lib/utils";
-import { sendOtpSchema } from "@/server/auth/schemas";
+import { sendOtpSchema } from "@/modules/auth/auth.schema";
 import { Turnstile } from "./turnstile";
 
 const sms = clientEnv.NEXT_PUBLIC_SMS_LOGIN === "on";

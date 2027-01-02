@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import { TextField, Toggle } from "@/components/ui/field";
 import type { ActionState } from "@/lib/action-state";
 import { cn } from "@/lib/utils";
-import { consentAction, deleteAccountAction, onboardingAction, profileAction, signOutEverywhereAction } from "@/server/candidate/actions";
-import { LEVELS } from "@/server/candidate/schemas";
+import { consentAction, deleteAccountAction, onboardingAction, profileAction, signOutEverywhereAction } from "@/modules/candidate/candidate.actions";
+import { LEVELS } from "@/modules/candidate/candidate.schema";
 import { api } from "@/lib/api-client";
 
 type Profile = { name: string; contact: string; targetRole: string; level: string };

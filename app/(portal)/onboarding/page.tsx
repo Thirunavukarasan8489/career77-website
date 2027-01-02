@@ -3,10 +3,10 @@ import { redirect } from "next/navigation";
 import { authCard, AuthTitle } from "@/components/auth/auth-title";
 import { OnboardingForm } from "@/components/portal/profile-forms";
 import { Logo } from "@/components/ui/logo";
-import { requirePage } from "@/server/auth/session";
-import { getConsents } from "@/server/candidate/consent";
-import { toProfile } from "@/server/candidate/service";
-import { ROLES } from "@/server/skills/roles";
+import { requirePage } from "@/modules/auth/session";
+import { getConsents } from "@/modules/candidate/consent";
+import { toProfile } from "@/modules/candidate/candidate.controller";
+import { ROLES } from "@/modules/skill/target-roles";
 
 export const metadata: Metadata = { title: "Set up your practice" };
 

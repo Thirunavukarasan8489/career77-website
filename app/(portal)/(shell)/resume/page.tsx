@@ -4,10 +4,10 @@ import { ResumeScreen } from "@/components/resume/resume-screen";
 import { UploadResume } from "@/components/resume/upload-resume";
 import { WaitForResume } from "@/components/resume/wait-for-resume";
 import { Notice } from "@/components/ui/bits";
-import { env } from "@/lib/env";
-import { requirePage } from "@/server/auth/session";
-import { getVersion, latestReady, pendingUpload } from "@/server/resume/service";
-import { findCost } from "@/server/subscription/plans";
+import { env } from "@/config/env";
+import { requirePage } from "@/modules/auth/session";
+import { getVersion, latestReady, pendingUpload } from "@/modules/resume/resume.controller";
+import { findCost } from "@/modules/subscription/plans";
 
 export const metadata: Metadata = { title: "Resume Guide" };
 

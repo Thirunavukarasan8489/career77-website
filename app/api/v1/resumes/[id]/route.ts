@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { confirmUpload, getResumeStatus } from "@/server/resume/service";
-import { route } from "@/server/shared/route";
+import { confirmUpload, getResumeStatus } from "@/modules/resume/resume.controller";
+import { route } from "@/middleware/request-wrapper";
 
 export const GET = route({ auth: "required" }, ({ session, params }) => getResumeStatus(session.userId, params.id ?? ""));
 

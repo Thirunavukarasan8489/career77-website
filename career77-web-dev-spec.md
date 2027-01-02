@@ -68,6 +68,8 @@ All Route Handlers that touch MongoDB or Redis use the **Node.js runtime**, neve
 
 ## 3. Folder structure (App Router, no `src/`)
 
+> **Changed:** the folders `server/` and `db/` no longer exist. The current structure is in `CLAUDE.md`. Paths such as `server/...`, `db/...` and `lib/env.ts` in this document are the old ones.
+
 ```text
 career77-web/
 ├── app/                                   # routes only: thin files that call server/

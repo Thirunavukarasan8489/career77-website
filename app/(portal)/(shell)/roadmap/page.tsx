@@ -3,8 +3,8 @@ import { ModuleCard } from "@/components/portal/module-card";
 import { PageHead } from "@/components/portal/page-head";
 import { EmptyState } from "@/components/ui/bits";
 import { ButtonLink } from "@/components/ui/button";
-import { requirePage } from "@/server/auth/session";
-import { getRoadmap } from "@/server/roadmap/service";
+import { requirePage } from "@/modules/auth/session";
+import { getRoadmap } from "@/modules/roadmap/roadmap.controller";
 
 export const metadata: Metadata = { title: "Roadmap" };
 

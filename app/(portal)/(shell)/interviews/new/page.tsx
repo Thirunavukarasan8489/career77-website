@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { StartInterview } from "@/components/interview/start-interview";
 import { PageHead } from "@/components/portal/page-head";
-import { requirePage } from "@/server/auth/session";
-import { getConsents } from "@/server/candidate/consent";
-import { getBalance } from "@/server/credits/service";
-import { voiceAvailable } from "@/server/interview/service";
-import { latestReady } from "@/server/resume/service";
-import { ROLES } from "@/server/skills/roles";
-import { findCost } from "@/server/subscription/plans";
-import { getSubscription } from "@/server/subscription/service";
+import { requirePage } from "@/modules/auth/session";
+import { getConsents } from "@/modules/candidate/consent";
+import { getBalance } from "@/modules/credit/credit.controller";
+import { voiceAvailable } from "@/modules/interview/interview.controller";
+import { latestReady } from "@/modules/resume/resume.controller";
+import { ROLES } from "@/modules/skill/target-roles";
+import { findCost } from "@/modules/subscription/plans";
+import { getSubscription } from "@/modules/subscription/subscription.controller";
 
 export const metadata: Metadata = { title: "Start an interview" };
 

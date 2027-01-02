@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";
 import { api, errorText } from "@/lib/api-client";
-import { tailorAction } from "@/server/resume/actions";
+import { tailorAction } from "@/modules/resume/resume.actions";
 import { UploadResume } from "./upload-resume";
 
 type Pdf = { status: "none" | "processing" | "ready" | "failed"; url?: string; message?: string | null };

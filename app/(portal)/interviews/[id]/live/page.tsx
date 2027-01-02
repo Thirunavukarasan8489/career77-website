@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { LiveInterview } from "@/components/interview/live-interview";
-import { requirePage } from "@/server/auth/session";
-import { getInterview } from "@/server/interview/service";
-import { AppError } from "@/server/shared/errors";
+import { requirePage } from "@/modules/auth/session";
+import { getInterview } from "@/modules/interview/interview.controller";
+import { AppError } from "@/utils/errors";
 
 export const metadata: Metadata = { title: "Live interview" };
 

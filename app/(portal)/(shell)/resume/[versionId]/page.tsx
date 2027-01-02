@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResumeScreen } from "@/components/resume/resume-screen";
-import { requirePage } from "@/server/auth/session";
-import { getVersion } from "@/server/resume/service";
+import { requirePage } from "@/modules/auth/session";
+import { getVersion } from "@/modules/resume/resume.controller";
 
 export const metadata: Metadata = { title: "Resume Guide" };
 

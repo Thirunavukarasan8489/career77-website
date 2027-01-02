@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkFile, extractText } from "@/server/resume/file";
+import { checkFile, extractText } from "@/modules/resume/resume-file";
 import { makeDocx, makePdfBomb } from "../files";
 
 const LINES = ["Priya Kumar", "Frontend developer with 2 years building data-heavy web apps.", "Skills", "React, TypeScript, CSS, Jest, REST APIs"];

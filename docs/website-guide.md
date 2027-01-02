@@ -52,7 +52,7 @@ Who does what:
 | Email texts, maintenance, AI settings from the admin panel | Missing | Everything |
 | Voice interview | Off | Stays off until the client approves the voice gateway |
 
-Keep these parts as they are. They are right and the steps don't touch them: the `__Host-` cookies, the check for invented resume facts, the interview rules in `server/interview/engine.ts`, the webhook signature check, and `op()` for query operators.
+Keep these parts as they are. They are right and the steps don't touch them: the `__Host-` cookies, the check for invented resume facts, the interview rules in `modules/interview/interview-engine.ts`, the webhook signature check, and `op()` for query operators.
 
 ## The steps
 
@@ -60,7 +60,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 |---|---|---|
 | A | `CLAUDE.md`: rules and processes | Done |
 | S | Security problems that can't wait | Done |
-| B | Clean folders, no `server/` | Open |
+| B | Clean folders, no `server/` | Done |
 | 1 | Move the portal to `/candidate` | Open |
 | 2 | Candidates, sign-in and consent | Open |
 | 3 | Plans and credits | Open |
@@ -75,7 +75,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 How to work, and the checks for each step, are in `CLAUDE.md`. In short, for each step:
 
 1. Read the step here and its collections in the contract.
-2. Change the model first, then the code in `server/` and `jobs/`, then the pages.
+2. Change the model first, then the code in `modules/` and `jobs/`, then the pages.
 3. Change the existing tests with it. Run `npm run lint`, `npm run typecheck`, `npm test` and `npm run build`.
 4. Try it on a phone width and a laptop width.
 5. Stop for the review. After it, set the state in the table to "Done" and commit.
@@ -88,7 +88,7 @@ Found in the check of 1 January 2027. Each one gets a test that fails before the
 
 | # | Problem | Fix |
 |---|---|---|
-| 1 | `server/shared/logger.ts` lost its error filter. A duplicate-email error writes the address into the log | Bring the filter back |
+| 1 | `config/logger.ts` lost its error filter. A duplicate-email error writes the address into the log | Bring the filter back |
 | 2 | An edited resume forgets its old PDF. The file stays in storage, also after the account is deleted | Delete the old file, and delete by folder with the account |
 | 3 | The size limit of the API and the webhook trusts `content-length`. Without it, the whole body is read first | Stop reading at 100 KB |
 | 4 | Many writes have no rate limit: profile, consent, roadmap, training, notifications, interview pause and end, suggestions | A default limit for every write |
@@ -138,16 +138,16 @@ Server Actions become Route Handlers in the step that changes their area: candid
 
 | Change | Where |
 |---|---|
-| Sign-in gate and redirect after sign-in | `proxy.ts`, `server/auth/session.ts`, `server/auth/service.ts`, `safeNext` in `lib/site.ts` |
+| Sign-in gate and redirect after sign-in | `proxy.ts`, `modules/auth/session.ts`, `modules/auth/auth.controller.ts`, `safeNext` in `lib/site.ts` |
 | Menus and links | `components/portal`, `components/resume`, `components/interview`, `components/marketing/plan-picker.tsx` and the portal pages |
-| `redirect` and `revalidatePath` | `actions.ts` files in `server/` |
-| Links in notifications and emails | `jobs/processors`, `server/payment/service.ts` |
-| Return address after a payment | `returnUrl` in `server/payment/service.ts` |
+| `redirect` and `revalidatePath` | `*.actions.ts` files in `modules/` |
+| Links in notifications and emails | `jobs/`, `modules/payment/payment.controller.ts` |
+| Return address after a payment | `returnUrl` in `modules/payment/payment.controller.ts` |
 | Start page of the installed app | `app/manifest.ts` |
 | Hidden from search engines | `app/robots.ts` |
 | Tests | `tests/e2e`, `tests/unit/rules.test.ts` |
 
-**Don't change the API addresses.** `api("/interviews")` in the browser code and the list in `server/shared/openapi.ts` mean `/api/v1/interviews`, not a page.
+**Don't change the API addresses.** `api("/interviews")` in the browser code and the list in `utils/openapi.ts` mean `/api/v1/interviews`, not a page.
 
 **Done when** every portal page opens under `/candidate`, no link leads to an old address, and a signed-out visitor comes back to the right page after sign-in.
 
@@ -185,7 +185,7 @@ The admin panel is the only place where plans and prices are made. This app only
 | `creditLedger`, balance counted from all rows | `creditLedgerEntries`, `creditBatches` and `creditBalances`, always changed together |
 | A reservation row that changes its status | New rows: `reserve_<jobId>`, then `settle_<jobId>` or `reverse_<jobId>` |
 
-- Write `server/credits` again by the section "Credit rules" in the contract. `server/src/modules/credit/credit-ledger.ts` in `career77-admin` already does the same for giving, taking and returning credits. Use it as the model.
+- Write `modules/credit` again by the section "Credit rules" in the contract. `server/src/modules/credit/credit-ledger.ts` in `career77-admin` already does the same for giving, taking and returning credits. Use it as the model.
 - `jobId` is the ID of the interview, resume or resume version. Create the ID first. Then reserve the credits and save the record in one transaction.
 - Keep `idempotencyKeys`: it stops a double click from creating two interviews.
 
@@ -287,7 +287,7 @@ Until the upload is finished, keep its file key, size and candidate in Redis, an
 |---|---|
 | `general.isSignUpOpen` | New. A sign-in with an unknown email must not create an account either, while it is off |
 | `general.supportEmail`, `supportPhone`, `supportHours`, `privacy.grievanceOfficer…` | `content/contact.json` |
-| `candidateSignIn.*` | Fixed values in `server/auth/otp.ts` and `lib/cookies.ts`. Today: wait 60 seconds, session 30 days. Setting: 30 seconds, 7 days |
+| `candidateSignIn.*` | Fixed values in `modules/auth/otp.ts` and `lib/cookies.ts`. Today: wait 60 seconds, session 30 days. Setting: 30 seconds, 7 days |
 | `credits.lowBalanceAlertAt` | New. Warns the candidate |
 | `voice.isVoiceInterviewOn` | `VOICE_PROVIDER`. While it is off, show no voice round |
 
@@ -357,7 +357,7 @@ Baseline of 1 January 2027, on a developer's computer with a slowed phone (1.6 M
 ### 9. Launch
 
 - `SITE_URL` and `NEXT_PUBLIC_SITE_URL` are `https://career77.in`. `www.career77.in` leads there.
-- `LIVE_HOSTS` in `lib/env.ts` still names the Vercel address. Enter `career77.in` and `www.career77.in`, without `https://`, so demo mode can never run there.
+- `LIVE_HOSTS` in `config/env.ts` still names the Vercel address. Enter `career77.in` and `www.career77.in`, without `https://`, so demo mode can never run there.
 - A demo host uses secrets that are written in the code. Give it its own database with invented data, never the real one.
 - The worker (`npm run worker`) needs a server that runs all the time, and Redis. Vercel doesn't run it.
 - Secrets are new and different from those of the admin panel.
@@ -365,7 +365,6 @@ Baseline of 1 January 2027, on a developer's computer with a slowed phone (1.6 M
 - The database user of this app can't read or write the collections that only the admin panel uses. The contract lists them.
 - Set the address of the Cashfree webhook to `https://career77.in/api/webhooks/cashfree`.
 - Replace the sample contact details, the grievance officer and the draft legal texts.
-- Delete the old code that is commented out at the top of `lib/env.ts` and `lib/env.client.ts`.
 
 ## To decide with the client
 

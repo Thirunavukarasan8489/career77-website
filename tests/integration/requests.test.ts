@@ -3,16 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST as cashfreeWebhook } from "@/app/api/webhooks/cashfree/route";
 import content from "@/content/plans.json";
-import { CreditCost } from "@/db/models/creditCost";
-import { Notification } from "@/db/models/notification";
-import { Plan } from "@/db/models/plan";
+import { CreditCost } from "@/modules/subscription/credit-cost.model";
+import { Notification } from "@/modules/notification/notification.model";
+import { Plan } from "@/modules/subscription/plan.model";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "@/lib/cookies";
-import { createSession } from "@/server/auth/session";
-import { markNotificationsRead } from "@/server/notification/actions";
-import { profileAction } from "@/server/candidate/actions";
-import { newCsrfToken } from "@/server/shared/csrf";
-import { route } from "@/server/shared/route";
-import { getPlans, getPublicPlans } from "@/server/subscription/plans";
+import { createSession } from "@/modules/auth/session";
+import { markNotificationsRead } from "@/modules/notification/notification.actions";
+import { profileAction } from "@/modules/candidate/candidate.actions";
+import { newCsrfToken } from "@/middleware/csrf";
+import { route } from "@/middleware/request-wrapper";
+import { getPlans, getPublicPlans } from "@/modules/subscription/plans";
 import { makeUser, withDatabase } from "./helpers";
 
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -108,7 +108,7 @@ describe("health", () => {
   it("asks the database once for many calls", async () => {
     const mongoose = (await import("mongoose")).default;
     const { GET } = await import("@/app/api/health/route");
-    const { connectMongo } = await import("@/db/mongo");
+    const { connectMongo } = await import("@/config/database");
     await connectMongo();
     const ping = vi.fn(async () => ({ ok: 1 }));
     const admin = vi.spyOn(mongoose.connection.db!, "admin").mockReturnValue({ ping } as never);
@@ -127,7 +127,7 @@ describe("database address", () => {
     const use = async (uri: string) => {
       process.env.MONGODB_URI = uri;
       vi.resetModules();
-      const { connectMongo } = await import("@/db/mongo");
+      const { connectMongo } = await import("@/config/database");
       await Promise.all([connectMongo(), connectMongo()]);
       return mongoose.connection.name;
     };

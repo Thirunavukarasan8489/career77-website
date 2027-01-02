@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { cn, timeAgo } from "@/lib/utils";
-import type { NotificationView } from "@/server/notification/service";
+import type { NotificationView } from "@/modules/notification/notification.controller";
 
 export function NotificationList({ items }: { items: NotificationView[] }) {
   return (

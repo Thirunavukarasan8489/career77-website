@@ -4,7 +4,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { pageMeta } from "@/lib/seo";
 import { SITE_URL } from "@/lib/site";
 import { cn, creditsLabel } from "@/lib/utils";
-import { getPublicPlans } from "@/server/subscription/plans";
+import { getPublicPlans } from "@/modules/subscription/plans";
 
 export const metadata = pageMeta(
   "/pricing",

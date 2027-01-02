@@ -1,19 +1,19 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import type { Turn } from "@/db/models/interview";
-import type { ResumeContent } from "@/db/models/resumeVersion";
+import type { Turn } from "@/modules/interview/interview.model";
+import type { ResumeContent } from "@/modules/resume/resume-version.model";
 import { safeNext } from "@/lib/site";
-import { appearsIn, findInventedFacts } from "@/server/ai-gateway/guard";
-import { parseIdentifier } from "@/server/auth/schemas";
-import { isValidCsrfToken, newCsrfToken } from "@/server/shared/csrf";
-import { clientIp } from "@/server/shared/rate-limit";
-import { isVague, nextStep, PLANS, remainingMs } from "@/server/interview/engine";
-import { groupAnswers, metrics } from "@/server/interview/report";
-import { verifyWebhook } from "@/server/payment/cashfree";
-import { checkFile } from "@/server/resume/file";
-import { keepOnlyCopied, parseByHeadings } from "@/server/resume/parser";
-import { overallScore, scoreSections } from "@/server/resume/scoring";
-import { addMonth } from "@/server/subscription/service";
+import { appearsIn, findInventedFacts } from "@/modules/ai/fact-guard";
+import { parseIdentifier } from "@/modules/auth/auth.schema";
+import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";
+import { clientIp } from "@/middleware/rate-limit";
+import { isVague, nextStep, PLANS, remainingMs } from "@/modules/interview/interview-engine";
+import { groupAnswers, metrics } from "@/modules/interview/interview-report";
+import { verifyWebhook } from "@/modules/payment/cashfree";
+import { checkFile } from "@/modules/resume/resume-file";
+import { keepOnlyCopied, parseByHeadings } from "@/modules/resume/resume-parser";
+import { overallScore, scoreSections } from "@/modules/resume/resume-score";
+import { addMonth } from "@/modules/subscription/subscription.controller";
 
 describe("safeNext", () => {
   it("keeps relative paths", () => expect(safeNext("/reports/1?a=b")).toBe("/reports/1?a=b"));

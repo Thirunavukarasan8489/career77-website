@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
-import { completeLessonAction, submitQuizAction, type QuizState } from "@/server/roadmap/actions";
+import { completeLessonAction, submitQuizAction, type QuizState } from "@/modules/roadmap/roadmap.actions";
 
 type Props = { slug: string; title: string; summary: string; lessons: { title: string; body: string }[]; quiz: { q: string; options: string[] }[]; done: number[]; complete: boolean };
 

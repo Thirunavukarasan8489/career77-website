@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { shortDate } from "@/lib/utils";
-import type { ReportRow } from "@/server/interview/reports";
+import type { ReportRow } from "@/modules/report/report.controller";
 
 export function ReportList({ rows }: { rows: ReportRow[] }) {
   return (

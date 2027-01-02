@@ -4,9 +4,9 @@ import { PageHead } from "@/components/portal/page-head";
 import { EmptyState } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requirePage } from "@/server/auth/session";
-import { markNotificationsRead } from "@/server/notification/actions";
-import { listNotifications } from "@/server/notification/service";
+import { requirePage } from "@/modules/auth/session";
+import { markNotificationsRead } from "@/modules/notification/notification.actions";
+import { listNotifications } from "@/modules/notification/notification.controller";
 
 export const metadata: Metadata = { title: "Notifications" };
 

@@ -2,7 +2,7 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
-/** Browser files may import types, schemas and Server Actions from the server side, and nothing else. */
+/** Browser files may import types, schemas and Server Actions from the backend folders, and nothing else. */
 const noServerInClient = {
   meta: { type: "problem", schema: [], messages: { server: "A \"use client\" file can't import '{{path}}'. Use a schema, a Server Action, or `import type`." } },
   create(context) {
@@ -12,7 +12,7 @@ const noServerInClient = {
       ImportDeclaration(node) {
         const path = String(node.source.value);
         const typesOnly = node.importKind === "type" || (node.specifiers.length > 0 && node.specifiers.every((s) => s.importKind === "type"));
-        if (!typesOnly && /^@\/(server|db|jobs)\//.test(path) && !/\/(schemas|actions|types)$/.test(path)) context.report({ node, messageId: "server", data: { path } });
+        if (!typesOnly && /^@\/(modules|middleware|config|utils|jobs)\//.test(path) && !/\.(schema|actions|types)$/.test(path)) context.report({ node, messageId: "server", data: { path } });
       },
     };
   },

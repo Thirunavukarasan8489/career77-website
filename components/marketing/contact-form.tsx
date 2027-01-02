@@ -6,8 +6,8 @@ import { Notice } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { TextArea, TextField } from "@/components/ui/field";
 import { cn } from "@/lib/utils";
-import { sendContact } from "@/server/support/actions";
-import { CONTACT_TOPICS } from "@/server/support/schemas";
+import { sendContact } from "@/modules/support/support.actions";
+import { CONTACT_TOPICS } from "@/modules/support/support.schema";
 
 export function ContactForm() {
   const [state, action, pending] = useActionState(sendContact, null);

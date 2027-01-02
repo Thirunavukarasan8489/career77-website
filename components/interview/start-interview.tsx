@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { api, errorText } from "@/lib/api-client";
-import { LEVELS } from "@/server/candidate/schemas";
+import { LEVELS } from "@/modules/candidate/candidate.schema";
 
 type Mode = "text" | "voice";
 type Props = {

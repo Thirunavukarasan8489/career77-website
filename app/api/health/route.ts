@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { connectMongo } from "@/db/mongo";
-import { kv } from "@/db/redis";
+import { connectMongo } from "@/config/database";
+import { kv } from "@/config/redis";
 
 const KEEP_MS = 5000;
 let last: { at: number; isUp: Promise<boolean> } | undefined;

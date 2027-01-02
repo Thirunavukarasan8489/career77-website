@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/ui/bits";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { shortDate } from "@/lib/utils";
-import { requirePage } from "@/server/auth/session";
-import { listInterviews } from "@/server/interview/service";
+import { requirePage } from "@/modules/auth/session";
+import { listInterviews } from "@/modules/interview/interview.controller";
 
 export const metadata: Metadata = { title: "Interviews" };
 

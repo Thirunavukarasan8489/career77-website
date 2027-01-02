@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { REFRESH_COOKIE } from "@/lib/cookies";
 import { safeNext } from "@/lib/site";
-import { clearAuthCookies, rotateSession, setAuthCookies, siteUrl } from "@/server/auth/session";
-import { readRefreshToken } from "@/server/auth/tokens";
-import { AppError } from "@/server/shared/errors";
-import { limitBy } from "@/server/shared/rate-limit";
-import { route } from "@/server/shared/route";
+import { clearAuthCookies, rotateSession, setAuthCookies, siteUrl } from "@/modules/auth/session";
+import { readRefreshToken } from "@/modules/auth/tokens";
+import { AppError } from "@/utils/errors";
+import { limitBy } from "@/middleware/rate-limit";
+import { route } from "@/middleware/request-wrapper";
 
 async function rotate(req: NextRequest) {
   const token = req.cookies.get(REFRESH_COOKIE)?.value;

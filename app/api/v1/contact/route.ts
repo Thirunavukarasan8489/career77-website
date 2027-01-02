@@ -1,6 +1,6 @@
-import { contactSchema } from "@/server/support/schemas";
-import { receiveContact } from "@/server/support/service";
-import { route } from "@/server/shared/route";
+import { contactSchema } from "@/modules/support/support.schema";
+import { receiveContact } from "@/modules/support/support.controller";
+import { route } from "@/middleware/request-wrapper";
 import { z } from "zod";
 
 const body = contactSchema.extend({ turnstileToken: z.string().max(4096).optional() });

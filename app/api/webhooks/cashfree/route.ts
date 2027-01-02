@@ -1,10 +1,10 @@
 import type { NextRequest } from "next/server";
-import { connectMongo } from "@/db/mongo";
-import { verifyWebhook } from "@/server/payment/cashfree";
-import { handleWebhook, type CashfreeEvent } from "@/server/payment/service";
-import { readBody } from "@/server/shared/body";
-import { sha256 } from "@/server/shared/ids";
-import { logger } from "@/server/shared/logger";
+import { connectMongo } from "@/config/database";
+import { verifyWebhook } from "@/modules/payment/cashfree";
+import { handleWebhook, type CashfreeEvent } from "@/modules/payment/payment.controller";
+import { readBody } from "@/middleware/request-body";
+import { sha256 } from "@/utils/ids";
+import { logger } from "@/config/logger";
 
 const reply = (status: number) => new Response(null, { status, headers: { "cache-control": "no-store" } });
 

@@ -5,12 +5,12 @@ import { useActionState, useState, useTransition } from "react";
 import { Notice } from "@/components/ui/bits";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
-import type { SectionKey } from "@/db/models/resumeVersion";
+import type { SectionKey } from "@/modules/resume/resume-version.model";
 import { api, errorText } from "@/lib/api-client";
 import { SCORE_NOTE } from "@/lib/site";
 import { cn } from "@/lib/utils";
-import { answerMissingAction } from "@/server/resume/actions";
-import type { ResumeView } from "@/server/resume/service";
+import { answerMissingAction } from "@/modules/resume/resume.actions";
+import type { ResumeView } from "@/modules/resume/resume.controller";
 import { ResumePaper, SECTION_LABEL } from "./resume-paper";
 
 export function ResumeGuide({ resume }: { resume: ResumeView }) {

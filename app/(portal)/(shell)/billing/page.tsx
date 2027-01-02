@@ -3,12 +3,12 @@ import { BuyPlans, CancelRenewal } from "@/components/portal/billing";
 import { PageHead } from "@/components/portal/page-head";
 import { Card } from "@/components/ui/card";
 import { longDate, shortDate } from "@/lib/utils";
-import { requirePage } from "@/server/auth/session";
-import { getBalance, listLedger } from "@/server/credits/service";
-import { paymentsConfigured } from "@/server/payment/cashfree";
-import { listPayments } from "@/server/payment/service";
-import { getPlans } from "@/server/subscription/plans";
-import { getSubscription } from "@/server/subscription/service";
+import { requirePage } from "@/modules/auth/session";
+import { getBalance, listLedger } from "@/modules/credit/credit.controller";
+import { paymentsConfigured } from "@/modules/payment/cashfree";
+import { listPayments } from "@/modules/payment/payment.controller";
+import { getPlans } from "@/modules/subscription/plans";
+import { getSubscription } from "@/modules/subscription/subscription.controller";
 
 export const metadata: Metadata = { title: "Billing" };
 

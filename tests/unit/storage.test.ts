@@ -44,21 +44,21 @@ afterAll(() => {
 
 describe("S3", () => {
   it("uses one connection for calls that follow each other", async () => {
-    const { objectSize } = await import("@/server/storage/service");
+    const { objectSize } = await import("@/utils/storage");
     connections = 0;
     for (let i = 0; i < 5; i++) expect(await objectSize("exports/a/1.pdf")).toBe(5);
     expect(connections).toBe(1);
   }, 30_000);
 
   it("deletes a whole folder, page by page, and nothing beside it", async () => {
-    const { deleteFolder } = await import("@/server/storage/service");
+    const { deleteFolder } = await import("@/utils/storage");
     for (const f of ["exports/a/1.pdf", "exports/a/2.pdf", "exports/a/3.pdf", "exports/a/4.pdf", "exports/a/5.pdf", "exports/ab/1.pdf", "invoices/a/1.pdf"]) files.add(f);
     await deleteFolder("exports/a");
     expect([...files].sort()).toEqual(["exports/ab/1.pdf", "invoices/a/1.pdf"]);
   }, 30_000);
 
   it("refuses a folder name that would delete too much", async () => {
-    const { deleteFolder } = await import("@/server/storage/service");
+    const { deleteFolder } = await import("@/utils/storage");
     for (const bad of ["", "exports", "exports/", "/", "exports/../invoices"]) await expect(deleteFolder(bad), bad).rejects.toThrow();
   });
 });

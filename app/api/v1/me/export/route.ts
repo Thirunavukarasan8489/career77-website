@@ -1,5 +1,5 @@
-import { exportData } from "@/server/candidate/service";
-import { route } from "@/server/shared/route";
+import { exportData } from "@/modules/candidate/candidate.controller";
+import { route } from "@/middleware/request-wrapper";
 
 export const GET = route({ auth: "required", limit: { key: "export", max: 5, windowSec: 3600, by: "user" } }, async ({ session }) =>
   new Response(JSON.stringify(await exportData(session.userId), null, 2), {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import type { ReportView } from "@/server/interview/reports";
+import type { ReportView } from "@/modules/report/report.controller";
 
 export function ReportAnswers({ items, voice }: { items: ReportView["items"]; voice: boolean }) {
   // Opens on the weakest answer, because that is where practice helps most.

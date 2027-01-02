@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/ui/button";
 import { cn, creditsLabel, rupees } from "@/lib/utils";
-import type { PublicPlan } from "@/server/subscription/types";
+import type { PublicPlan } from "@/modules/subscription/subscription.types";
 
 const options = [
   { label: "Once a week", fit: "free" },

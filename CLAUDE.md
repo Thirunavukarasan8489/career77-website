@@ -52,7 +52,7 @@ jobs/                      worker and jobs
 components/  content/  lib/    screens, texts, browser-safe helpers
 ```
 
-This is the target. Until step B is done, backend code is still in `server/` and `db/`, and the portal moves to `/candidate` in step 1.
+The portal moves to `/candidate` in step 1. The `*.actions.ts` files become Route Handlers in the step that changes their area.
 
 - **Flow:** `route.ts` → `middleware/` → controller → model → MongoDB. Pages are server components and call controllers directly, never our own API.
 - **No `server/` folder, no service layer, no Server Actions.** Changes from the browser go through Route Handlers.

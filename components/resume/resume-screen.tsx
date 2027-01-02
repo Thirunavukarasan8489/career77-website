@@ -1,10 +1,10 @@
-import { env } from "@/lib/env";
+import { env } from "@/config/env";
 import { EmptyState } from "@/components/ui/bits";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHead, SampleNote } from "@/components/portal/page-head";
-import { listVersions, type ResumeView } from "@/server/resume/service";
-import { ROLES } from "@/server/skills/roles";
-import { findCost } from "@/server/subscription/plans";
+import { listVersions, type ResumeView } from "@/modules/resume/resume.controller";
+import { ROLES } from "@/modules/skill/target-roles";
+import { findCost } from "@/modules/subscription/plans";
 import { ResumeGuide } from "./resume-guide";
 import { RefreshUntilReady, ResumeTools } from "./resume-tools";
 

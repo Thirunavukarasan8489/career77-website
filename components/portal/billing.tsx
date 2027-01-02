@@ -7,8 +7,8 @@ import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { api, errorText } from "@/lib/api-client";
 import { cn, creditsLabel, rupees } from "@/lib/utils";
-import { setCancelAction } from "@/server/subscription/actions";
-import type { PublicPlan } from "@/server/subscription/types";
+import { setCancelAction } from "@/modules/subscription/subscription.actions";
+import type { PublicPlan } from "@/modules/subscription/subscription.types";
 
 type Checkout = { checkout(o: { paymentSessionId: string; redirectTarget: "_self" }): Promise<unknown> };
 type Factory = (o: { mode: "sandbox" | "production" }) => Checkout;

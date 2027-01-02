@@ -9,7 +9,7 @@ import { Sheet } from "@/components/ui/sheet";
 import { api, apiRaw, errorText } from "@/lib/api-client";
 import { readEvents } from "@/lib/sse";
 import { cn } from "@/lib/utils";
-import type { InterviewView } from "@/server/interview/service";
+import type { InterviewView } from "@/modules/interview/interview.controller";
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 const pill = "flex min-h-11 items-center rounded-chip px-4 text-[14px] leading-5";

@@ -1,5 +1,5 @@
-import { getPdf, requestPdf } from "@/server/resume/service";
-import { route } from "@/server/shared/route";
+import { getPdf, requestPdf } from "@/modules/resume/resume.controller";
+import { route } from "@/middleware/request-wrapper";
 
 /** Here `id` is a resume version. */
 export const GET = route({ auth: "required" }, ({ session, params }) => getPdf(session.userId, params.id ?? ""));

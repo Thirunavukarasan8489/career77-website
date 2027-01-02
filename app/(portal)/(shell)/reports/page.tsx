@@ -5,8 +5,8 @@ import { EmptyState } from "@/components/ui/bits";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { SCORE_NOTE } from "@/lib/site";
-import { requirePage } from "@/server/auth/session";
-import { listReports } from "@/server/interview/reports";
+import { requirePage } from "@/modules/auth/session";
+import { listReports } from "@/modules/report/report.controller";
 
 export const metadata: Metadata = { title: "Reports" };
 

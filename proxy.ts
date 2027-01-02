@@ -1,9 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
 import { buildCsp } from "@/lib/csp";
-import { isProduction } from "@/lib/env";
+import { isProduction } from "@/config/env";
 import { PORTAL_PREFIXES } from "@/lib/site";
-import { isValidCsrfToken, newCsrfToken } from "@/server/shared/csrf";
+import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";
 
 const PORTAL = new RegExp(`^/(${PORTAL_PREFIXES.join("|")})(/|$)`);
 const AUTH = /^\/(login|verify)(\/|$)/;

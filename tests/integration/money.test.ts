@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { CreditLedger } from "@/db/models/creditLedger";
-import { Payment } from "@/db/models/payment";
-import { Subscription } from "@/db/models/subscription";
-import { WebhookEvent } from "@/db/models/webhookEvent";
-import { clearBalanceCache, getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/server/credits/service";
-import { handleWebhook } from "@/server/payment/service";
-import { getSubscription, renewDue, startFreePlan } from "@/server/subscription/service";
+import { CreditLedger } from "@/modules/credit/credit-ledger.model";
+import { Payment } from "@/modules/payment/payment.model";
+import { Subscription } from "@/modules/subscription/subscription.model";
+import { WebhookEvent } from "@/modules/payment/webhook-event.model";
+import { clearBalanceCache, getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/modules/credit/credit.controller";
+import { handleWebhook } from "@/modules/payment/payment.controller";
+import { getSubscription, renewDue, startFreePlan } from "@/modules/subscription/subscription.controller";
 import { code, makeUser, withDatabase } from "./helpers";
 
 withDatabase();

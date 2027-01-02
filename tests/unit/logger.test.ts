@@ -2,7 +2,7 @@ import mongoose from "mongoose";
 import pino from "pino";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
-import { logOptions } from "@/server/shared/logger";
+import { logOptions } from "@/config/logger";
 
 /** Writes one line with the real settings and gives it back. */
 function line(data: object): string {

@@ -1,6 +1,6 @@
-import { getInterview } from "@/server/interview/service";
-import { AppError } from "@/server/shared/errors";
-import { route } from "@/server/shared/route";
+import { getInterview } from "@/modules/interview/interview.controller";
+import { AppError } from "@/utils/errors";
+import { route } from "@/middleware/request-wrapper";
 
 /**
  * Where the chosen voice provider's short-lived token will be issued (spec 4.2). No provider has been chosen,

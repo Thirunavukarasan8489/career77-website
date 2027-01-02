@@ -7,8 +7,8 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MicIcon } from "@/components/ui/icons";
 import { cn, greeting, shortDate } from "@/lib/utils";
-import { requirePage } from "@/server/auth/session";
-import { getDashboard } from "@/server/candidate/dashboard";
+import { requirePage } from "@/modules/auth/session";
+import { getDashboard } from "@/modules/candidate/dashboard";
 
 export const metadata: Metadata = { title: "Home" };
 

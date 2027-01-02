@@ -1,6 +1,6 @@
 import { connection } from "next/server";
-import { isProduction } from "@/lib/env";
-import { openApiDocument } from "@/server/shared/openapi";
+import { isProduction } from "@/config/env";
+import { openApiDocument } from "@/utils/openapi";
 
 export async function GET() {
   await connection();

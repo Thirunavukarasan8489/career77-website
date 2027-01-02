@@ -1,4 +1,4 @@
-import { getReport } from "@/server/interview/reports";
-import { route } from "@/server/shared/route";
+import { getReport } from "@/modules/report/report.controller";
+import { route } from "@/middleware/request-wrapper";
 
 export const GET = route({ auth: "required" }, ({ session, params }) => getReport(session.userId, params.id ?? ""));

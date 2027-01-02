@@ -5,7 +5,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass, type Tone } from "@/components/ui/card";
 import roles from "@/content/roles.json";
-import { getPublicPlans } from "@/server/subscription/plans";
+import { getPublicPlans } from "@/modules/subscription/plans";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn, rupees } from "@/lib/utils";
 

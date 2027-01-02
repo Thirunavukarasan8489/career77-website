@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { Button, ButtonLink } from "@/components/ui/button";
 import type { ActionState } from "@/lib/action-state";
-import { addWeakSkillsAction } from "@/server/roadmap/actions";
+import { addWeakSkillsAction } from "@/modules/roadmap/roadmap.actions";
 
 export function AddWeakSkills({ reportId, added }: { reportId: string; added: boolean }) {
   const [state, setState] = useState<ActionState>(null);

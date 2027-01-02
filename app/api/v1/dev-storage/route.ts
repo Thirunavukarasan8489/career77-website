@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
-import { env, isProduction } from "@/lib/env";
-import { checkLocalUrl, readObject, writeLocal } from "@/server/storage/service";
+import { env, isProduction } from "@/config/env";
+import { checkLocalUrl, readObject, writeLocal } from "@/utils/storage";
 
 /** Stands in for S3 signed URLs on a developer's machine. It answers 404 in production. */
 const gone = () => new Response(null, { status: 404 });

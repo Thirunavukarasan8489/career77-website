@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { requirePage } from "@/server/auth/session";
+import { requirePage } from "@/modules/auth/session";
 
 export const metadata: Metadata = { robots: { index: false, follow: false } };
 

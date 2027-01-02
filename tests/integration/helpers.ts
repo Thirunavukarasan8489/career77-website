@@ -1,7 +1,7 @@
 import mongoose from "mongoose";
 import { afterAll, beforeAll } from "vitest";
-import { createIndexes } from "@/db/indexes";
-import { User, type UserDoc } from "@/db/models/user";
+import { createIndexes } from "@/config/database-indexes";
+import { User, type UserDoc } from "@/modules/candidate/user.model";
 
 /** Each file gets its own database, so files can run side by side. */
 export function withDatabase() {

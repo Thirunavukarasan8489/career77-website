@@ -4,10 +4,10 @@ import { ConsentToggles, DeleteAccount, ProfileForm, SignOutButtons } from "@/co
 import { ThemePicker } from "@/components/portal/theme-picker";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requirePage } from "@/server/auth/session";
-import { getConsents } from "@/server/candidate/consent";
-import { toProfile } from "@/server/candidate/service";
-import { ROLES } from "@/server/skills/roles";
+import { requirePage } from "@/modules/auth/session";
+import { getConsents } from "@/modules/candidate/consent";
+import { toProfile } from "@/modules/candidate/candidate.controller";
+import { ROLES } from "@/modules/skill/target-roles";
 
 export const metadata: Metadata = { title: "Settings" };
 

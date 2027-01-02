@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { TrainingModule } from "@/components/portal/training-module";
-import { requirePage } from "@/server/auth/session";
-import { getModuleProgress } from "@/server/roadmap/service";
-import { getTraining } from "@/server/training/service";
+import { requirePage } from "@/modules/auth/session";
+import { getModuleProgress } from "@/modules/roadmap/roadmap.controller";
+import { getTraining } from "@/modules/training/training.controller";
 
 export const metadata: Metadata = { title: "Lesson" };
 

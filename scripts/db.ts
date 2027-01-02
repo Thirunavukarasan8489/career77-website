@@ -1,9 +1,9 @@
 import mongoose from "mongoose";
-import { createIndexes } from "@/db/indexes";
-import { connectMongo } from "@/db/mongo";
-import { CreditCost } from "@/db/models/creditCost";
-import { Plan } from "@/db/models/plan";
-import { TrainingModule } from "@/db/models/trainingModule";
+import { createIndexes } from "@/config/database-indexes";
+import { connectMongo } from "@/config/database";
+import { CreditCost } from "@/modules/subscription/credit-cost.model";
+import { Plan } from "@/modules/subscription/plan.model";
+import { TrainingModule } from "@/modules/training/training-module.model";
 import content from "@/content/plans.json";
 import training from "@/content/training.json";
 

@@ -1,8 +1,8 @@
 import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
-import { env } from "@/lib/env";
-import { hmac, safeEqual } from "@/server/shared/ids";
-import { PLANS_TAG } from "@/server/subscription/plans";
+import { env } from "@/config/env";
+import { hmac, safeEqual } from "@/utils/ids";
+import { PLANS_TAG } from "@/modules/subscription/plans";
 
 /**
  * The admin side calls this after it changes plans or credit costs.
