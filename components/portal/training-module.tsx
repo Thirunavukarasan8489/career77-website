@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useState, useTransition } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { CheckIcon } from "@/components/ui/icons";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { completeLessonAction, submitQuizAction, type QuizState } from "@/modules/roadmap/roadmap.actions";
 import { candidatePath } from "@/lib/site";
 

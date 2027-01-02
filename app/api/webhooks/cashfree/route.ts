@@ -1,8 +1,8 @@
 import type { NextRequest } from "next/server";
-import { connectMongo } from "@/config/database";
+import { connectDatabase } from "@/config/database";
 import { verifyWebhook } from "@/modules/payment/cashfree";
 import { handleWebhook, type CashfreeEvent } from "@/modules/payment/payment.controller";
-import { readBody } from "@/middleware/request-body";
+import { readBody } from "@/middleware/read-body";
 import { sha256 } from "@/utils/ids";
 import { logger } from "@/config/logger";
 
@@ -19,7 +19,7 @@ export async function POST(req: NextRequest) {
     return reply(400);
   }
   try {
-    await connectMongo();
+    await connectDatabase();
     await handleWebhook(req.headers.get("x-idempotency-key") ?? sha256(raw), event);
     return reply(200);
   } catch (err) {

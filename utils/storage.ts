@@ -35,14 +35,14 @@ export function checkLocalUrl(method: "GET" | "PUT", q: URLSearchParams): { key:
   if (!(exp > Date.now() / 1000) || !safeEqual(q.get("sig") ?? "", localSig(method, key, exp, size))) return null;
   return { key, size };
 }
-export async function writeLocal(key: string, body: Buffer): Promise<void> {
+export async function saveLocalFile(key: string, body: Buffer): Promise<void> {
   await mkdir(path.dirname(localPath(key)), { recursive: true });
   await writeFile(localPath(key), body);
 }
 
 // ---- Used by the app ----
 /** The exact size and type are part of the signature, so a different file is refused by S3. */
-export async function uploadUrl(key: string, contentType: string, size: number): Promise<string> {
+export async function getUploadUrl(key: string, contentType: string, size: number): Promise<string> {
   if (!onS3()) return localUrl("PUT", key, size);
   const [{ PutObjectCommand }, { getSignedUrl }] = await Promise.all([import("@aws-sdk/client-s3"), import("@aws-sdk/s3-request-presigner")]);
   return getSignedUrl(await s3(), new PutObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key, ContentType: contentType, ContentLength: size }), {
@@ -51,14 +51,14 @@ export async function uploadUrl(key: string, contentType: string, size: number):
   });
 }
 
-export async function downloadUrl(key: string, fileName: string): Promise<string> {
+export async function getDownloadUrl(key: string, fileName: string): Promise<string> {
   if (!onS3()) return localUrl("GET", key);
   const [{ GetObjectCommand }, { getSignedUrl }] = await Promise.all([import("@aws-sdk/client-s3"), import("@aws-sdk/s3-request-presigner")]);
   const safe = fileName.replace(/[^\w.-]+/g, "-");
   return getSignedUrl(await s3(), new GetObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key, ResponseContentDisposition: `attachment; filename="${safe}"` }), { expiresIn: URL_TTL_SEC });
 }
 
-export async function objectSize(key: string): Promise<number | null> {
+export async function getFileSize(key: string): Promise<number | null> {
   try {
     if (!onS3()) return (await stat(localPath(key))).size;
     const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
@@ -68,7 +68,7 @@ export async function objectSize(key: string): Promise<number | null> {
   }
 }
 
-export async function readObject(key: string): Promise<Buffer> {
+export async function readStoredFile(key: string): Promise<Buffer> {
   if (!onS3()) return readFile(localPath(key));
   const { GetObjectCommand } = await import("@aws-sdk/client-s3");
   const res = await (await s3()).send(new GetObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key }));
@@ -76,13 +76,13 @@ export async function readObject(key: string): Promise<Buffer> {
   return Buffer.from(await res.Body.transformToByteArray());
 }
 
-export async function putObject(key: string, body: Buffer, contentType: string): Promise<void> {
-  if (!onS3()) return writeLocal(key, body);
+export async function saveFile(key: string, body: Buffer, contentType: string): Promise<void> {
+  if (!onS3()) return saveLocalFile(key, body);
   const { PutObjectCommand } = await import("@aws-sdk/client-s3");
   await (await s3()).send(new PutObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key, Body: body, ContentType: contentType }));
 }
 
-export async function deleteObject(key: string): Promise<void> {
+export async function deleteFile(key: string): Promise<void> {
   if (!onS3()) return rm(localPath(key), { force: true });
   const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");
   await (await s3()).send(new DeleteObjectCommand({ Bucket: env.S3_RESUME_BUCKET, Key: key }));

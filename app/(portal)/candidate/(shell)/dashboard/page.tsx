@@ -2,13 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { NotificationList } from "@/components/portal/notification-list";
 import { ReportList } from "@/components/portal/report-list";
-import { Chip, ProgressBar, SkillBar } from "@/components/ui/bits";
+import { Chip } from "@/components/ui/chip";
+import { ProgressBar, SkillBar } from "@/components/ui/progress-bar";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MicIcon } from "@/components/ui/icons";
-import { cn, greeting, shortDate } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { getGreeting, formatShortDate } from "@/lib/format";
 import { requirePage } from "@/modules/auth/session";
-import { getDashboard } from "@/modules/candidate/dashboard";
+import { getDashboard } from "@/modules/candidate/candidate-dashboard";
 import { candidatePath } from "@/lib/site";
 
 export const metadata: Metadata = { title: "Home" };
@@ -21,7 +23,7 @@ export default async function DashboardPage() {
   return (
     <div className="grid gap-4 lg:grid-cols-12">
       <Card tone="panel" as="section" className="flex flex-col justify-center rounded-hero p-6 sm:p-10 lg:col-span-8 lg:min-h-[380px]">
-        <p className="text-[15px] font-semibold leading-6">{greeting()}, {first}</p>
+        <p className="text-[15px] font-semibold leading-6">{getGreeting()}, {first}</p>
         <h1 className="display mt-4 max-w-[18ch] text-[clamp(38px,4.6vw,66px)] leading-[0.93]">{d.headline}</h1>
         <ul className="mt-6 flex flex-wrap gap-2">
           {d.facts.map((f) => <li key={f}><Chip className="bg-panel-deep">{f}</Chip></li>)}
@@ -42,7 +44,7 @@ export default async function DashboardPage() {
       <Card as="section" aria-labelledby="credits" className="flex flex-col rounded-hero p-7 lg:col-span-4">
         <h2 id="credits" className="text-[14px] leading-6 text-text-var">AI credits</h2>
         <p className="display mt-1 text-[clamp(56px,6vw,86px)] leading-none">{d.credits}</p>
-        <p className="mt-3 text-[14px] leading-6 text-text-var">{d.plan.name} plan · {d.plan.ends ? "ends" : "renews"} {shortDate(d.plan.renews)}</p>
+        <p className="mt-3 text-[14px] leading-6 text-text-var">{d.plan.name} plan · {d.plan.ends ? "ends" : "renews"} {formatShortDate(d.plan.renews)}</p>
         <ProgressBar value={d.plan.monthly ? (d.credits / Math.max(d.credits, d.plan.monthly)) * 100 : 0} label="Credits left" className="mt-[18px]" />
         <div className="mt-3 lg:mt-auto lg:pt-6"><ButtonLink href={candidatePath("/billing")} variant="accent">Top up</ButtonLink></div>
       </Card>

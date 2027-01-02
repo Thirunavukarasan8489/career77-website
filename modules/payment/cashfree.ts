@@ -8,7 +8,7 @@ const base = () => (env.CASHFREE_ENV === "production" ? "https://api.cashfree.co
 
 export type GatewayOrder = { order_id: string; order_status: string; order_amount: number; order_currency: string; payment_session_id?: string };
 
-export const paymentsConfigured = () => Boolean(env.CASHFREE_APP_ID && env.CASHFREE_SECRET);
+export const isPaymentReady = () => Boolean(env.CASHFREE_APP_ID && env.CASHFREE_SECRET);
 
 async function call<T>(path: string, init: { method: "GET" | "POST"; body?: unknown }): Promise<T> {
   if (!env.CASHFREE_APP_ID || !env.CASHFREE_SECRET) throw new AppError(503, "PAYMENTS_OFF", "Payments aren't open yet. Please check back soon.");

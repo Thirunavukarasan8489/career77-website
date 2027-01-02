@@ -1,12 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { api, errorText } from "@/lib/api-client";
-import { cn, creditsLabel, rupees } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { formatCredits, formatRupees } from "@/lib/format";
 import { setCancelAction } from "@/modules/subscription/subscription.actions";
 import type { PublicPlan } from "@/modules/subscription/subscription.types";
 
@@ -58,8 +59,8 @@ export function BuyPlans({ plans, current, needPhone, open }: { plans: PublicPla
           return (
             <li key={p.code} className={cn("flex flex-col rounded-card border-[1.5px] p-5", p.code === current ? "border-primary" : "border-outline")}>
               <h3 className="flex items-center justify-between text-[18px] font-bold">{p.name}{p.code === current && <span className="rounded-chip bg-teal px-3 py-1 text-[13px] text-on-teal">Your plan</span>}</h3>
-              <p className="title mt-1 text-[28px]">{rupees(p.pricePaise)}<span className="font-sans text-[14px] font-normal tracking-normal text-text-var">{p.kind === "plan" ? " / month" : ""}</span></p>
-              <p className="mt-1 text-[15px] text-text-var">{creditsLabel(p.monthlyCredits)} credits</p>
+              <p className="title mt-1 text-[28px]">{formatRupees(p.pricePaise)}<span className="font-sans text-[14px] font-normal tracking-normal text-text-var">{p.kind === "plan" ? " / month" : ""}</span></p>
+              <p className="mt-1 text-[15px] text-text-var">{formatCredits(p.monthlyCredits)} credits</p>
               <ul className="mt-3 list-disc pl-5 text-[15px] leading-6 text-text-soft">{p.features.map((f) => <li key={f}>{f}</li>)}</ul>
               <div className="mt-auto pt-5"><Button disabled={!ready || !!busy} pending={busy === p.code} onClick={() => void buy(p.code)}>{busy === p.code ? "Opening payment…" : !ready ? "Not on sale yet" : p.code === current ? "Pay for another month" : `Get ${p.name}`}</Button></div>
             </li>

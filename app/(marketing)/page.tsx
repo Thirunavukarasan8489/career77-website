@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CcBadge, Eyebrow, MicOrb } from "@/components/marketing/parts";
+import { Eyebrow } from "@/components/marketing/page-text";
+import { CaptionBadge, MicrophonePicture } from "@/components/marketing/voice-pictures";
 import { JsonLd } from "@/components/seo/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass, type Tone } from "@/components/ui/card";
 import roles from "@/content/roles.json";
 import { getPublicPlans } from "@/modules/subscription/plans";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
-import { cn, rupees } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { formatRupees } from "@/lib/format";
 
 const description =
   "Practise real interviews with an AI coach in voice or text, improve your resume without invented facts, and close skill gaps with a personal roadmap.";
@@ -74,11 +76,11 @@ export default async function HomePage() {
               <span className="rounded-chip bg-surface px-3 py-2">Recording off</span>
             </div>
             <div className="grid flex-1 place-items-center py-10 sm:py-14">
-              <MicOrb />
+              <MicrophonePicture />
             </div>
             <p className="title text-[clamp(22px,2.1vw,30px)] leading-[1.2] tracking-[-0.01em]">“Walk me through a bug you were proud to fix.”</p>
             <p className="mt-2.5 text-[16px] leading-[26px] text-text-var">
-              <CcBadge className="mr-2.5 align-[2px]" />
+              <CaptionBadge className="mr-2.5 align-[2px]" />
               You: The checkout total was off by a rupee on some orders, so I…
             </p>
           </div>
@@ -142,7 +144,7 @@ export default async function HomePage() {
         <div className="grid items-end gap-x-10 gap-y-8 rounded-[40px] bg-panel px-9 py-9 text-on-panel lg:grid-cols-[1fr_300px] lg:p-20">
           <h2 className="display text-[clamp(42px,6.2vw,92px)] leading-[0.95]">Nervous is normal. Unprepared is optional.</h2>
           <div className="grid gap-2 lg:pb-0">
-            <p className="text-[17px] leading-[26px]">Start on the free plan. Plus and Pro from {rupees(plus?.pricePaise)} a month.</p>
+            <p className="text-[17px] leading-[26px]">Start on the free plan. Plus and Pro from {formatRupees(plus?.pricePaise)} a month.</p>
             <ButtonLink href="/login" size="xl" variant="on-panel" className="mt-1">Create free account</ButtonLink>
             <Link href="/pricing" className="inline-flex min-h-11 items-center justify-center font-semibold hover:underline">
               Compare plans <span aria-hidden="true" className="ml-1">→</span>

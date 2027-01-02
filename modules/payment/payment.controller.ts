@@ -4,16 +4,15 @@ import { Payment, type PaymentDoc } from "./payment.model";
 import type { CandidateDoc } from "@/modules/candidate/candidate.model";
 import { WebhookEvent } from "./webhook-event.model";
 import { env } from "@/config/env";
-import { rupees } from "@/lib/utils";
-import { enqueue } from "@/jobs/queue";
+import { formatRupees } from "@/lib/format";
+import { addJob } from "@/jobs/job-queue";
 import { recordActivity } from "@/modules/activity-log/activity-log.controller";
 import { postCredit } from "@/modules/credit/credit-ledger";
-import { clearBalanceCache } from "@/modules/credit/credit.controller";
 import { notify } from "@/modules/notification/notification.controller";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
 import { logger } from "@/config/logger";
-import { downloadUrl } from "@/utils/storage";
+import { getDownloadUrl } from "@/utils/storage";
 import { getPlan } from "@/modules/subscription/plans";
 import { activatePlan } from "@/modules/subscription/subscription.controller";
 import { createOrder, fetchOrder } from "./cashfree";
@@ -48,7 +47,7 @@ export async function startOrder(candidate: CandidateDoc, planCode: string, phon
 
 export type PaymentView = { orderId: string; planName: string; amount: string; status: PaymentDoc["status"]; at: string; invoice: boolean };
 const view = (p: PaymentDoc): PaymentView => ({
-  orderId: p.orderId, planName: p.planName, amount: rupees(p.amountPaise), status: p.status, at: (p.paidAt ?? p.createdAt).toISOString(), invoice: Boolean(p.invoiceKey),
+  orderId: p.orderId, planName: p.planName, amount: formatRupees(p.amountPaise), status: p.status, at: (p.paidAt ?? p.createdAt).toISOString(), invoice: Boolean(p.invoiceKey),
 });
 
 export async function getPayment(candidateId: string, orderId: string): Promise<PaymentView> {
@@ -57,10 +56,10 @@ export async function getPayment(candidateId: string, orderId: string): Promise<
   return view(p);
 }
 
-export async function receiptUrl(candidateId: string, orderId: string): Promise<string> {
+export async function getReceiptUrl(candidateId: string, orderId: string): Promise<string> {
   const p = await Payment.findOne({ orderId, candidateId, status: "paid" }).select("invoiceKey").lean();
   if (!p?.invoiceKey) throw notFound();
-  return downloadUrl(p.invoiceKey, `career77-receipt-${orderId}.pdf`);
+  return getDownloadUrl(p.invoiceKey, `career77-receipt-${orderId}.pdf`);
 }
 
 export async function listPayments(candidateId: string): Promise<PaymentView[]> {
@@ -72,7 +71,7 @@ export async function listPayments(candidateId: string): Promise<PaymentView[]> 
  * The one place that grants anything for money. It runs from a verified webhook or from Cashfree's own order status,
  * never from a browser redirect. Payment, plan and credits change together, once.
  */
-export async function markPaid(orderId: string, paid: { amount: number; currency: string; gatewayPaymentId?: string }): Promise<boolean> {
+async function markOrderPaid(orderId: string, paid: { amount: number; currency: string; gatewayPaymentId?: string }): Promise<boolean> {
   const done = await withTransaction(async (session) => {
     const p = await Payment.findOne({ orderId }).session(session ?? null).lean<PaymentDoc>();
     if (!p || p.status === "paid") return null;
@@ -98,10 +97,9 @@ export async function markPaid(orderId: string, paid: { amount: number; currency
     return { candidateId, planName: p.planName };
   });
   if (!done) return false;
-  await clearBalanceCache(done.candidateId);
   await recordActivity("payment.paid", done.candidateId, { orderId });
   await notify(done.candidateId, `Payment received. ${done.planName} is active.`, candidatePath("/billing"));
-  await enqueue("invoice", { orderId });
+  await addJob("makeReceipt", { orderId });
   return true;
 }
 
@@ -117,7 +115,7 @@ export async function handleWebhook(eventId: string, event: CashfreeEvent): Prom
   if (await WebhookEvent.exists({ provider: "cashfree", eventId })) return false;
 
   if (orderId && pay?.payment_status === "SUCCESS") {
-    await markPaid(orderId, { amount: Number(pay.payment_amount), currency: pay.payment_currency ?? "INR", gatewayPaymentId: String(pay.cf_payment_id ?? "") });
+    await markOrderPaid(orderId, { amount: Number(pay.payment_amount), currency: pay.payment_currency ?? "INR", gatewayPaymentId: String(pay.cf_payment_id ?? "") });
   } else if (orderId && pay?.payment_status === "FAILED") {
     // The same order can still be paid with another try, so it is only marked as waiting.
     await Payment.updateOne({ orderId, status: "created" }, { $set: { status: "pending" } });
@@ -133,7 +131,7 @@ export async function handleWebhook(eventId: string, event: CashfreeEvent): Prom
 }
 
 /** Asks Cashfree about orders that never got a webhook. */
-export async function reconcile(now = new Date()): Promise<number> {
+export async function checkOpenPayments(now = new Date()): Promise<number> {
   const rows = await Payment.find({ status: op({ $in: ["created", "pending"] }), createdAt: op({ $lt: new Date(now.getTime() - 10 * 60_000) }) })
     .sort({ createdAt: 1 }).limit(100).lean<PaymentDoc[]>();
   let fixed = 0;
@@ -141,7 +139,7 @@ export async function reconcile(now = new Date()): Promise<number> {
     try {
       const o = await fetchOrder(p.orderId);
       if (o.order_status === "PAID") {
-        if (await markPaid(p.orderId, { amount: o.order_amount, currency: o.order_currency })) fixed++;
+        if (await markOrderPaid(p.orderId, { amount: o.order_amount, currency: o.order_currency })) fixed++;
       } else if (["EXPIRED", "TERMINATED"].includes(o.order_status)) {
         await Payment.updateOne({ orderId: p.orderId, status: op({ $ne: "paid" }) }, { $set: { status: "failed" } });
       }

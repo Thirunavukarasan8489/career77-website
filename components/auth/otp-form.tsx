@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { api, errorText } from "@/lib/api-client";
 

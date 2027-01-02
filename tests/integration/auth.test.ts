@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MemoryKv } from "@/config/redis";
 import { Session } from "@/modules/auth/session.model";
 import { verifyOtp } from "@/modules/auth/auth.controller";
-import { checkCode, clearWait, createChallenge, isKnownDevice, issueCode, limitCodes, makeDeviceMark, type Challenge } from "@/modules/auth/otp";
+import { checkCode, clearCodeWait, createChallenge, isKnownDevice, createCode, limitCodes, makeDeviceMark, type Challenge } from "@/modules/auth/otp";
 import { limitAddress } from "@/middleware/rate-limit";
 import { createSession, revokeAllSessions, rotateSession } from "@/modules/auth/session";
 import { readRefreshToken, signAccessToken, verifyAccessToken } from "@/modules/auth/tokens";
@@ -14,7 +13,7 @@ const challenge = (value: string): Challenge => ({ channel: "email", value, mode
 describe("one-time codes", () => {
   it("works once", async () => {
     const id = await createChallenge(challenge("a@example.com"));
-    const value = await issueCode(id);
+    const value = await createCode(id);
     expect(value).toMatch(/^\d{6}$/);
     expect(await code(checkCode(id, value))).toBe("OK");
     expect(await code(checkCode(id, value))).toBe("OTP_EXPIRED");
@@ -22,7 +21,7 @@ describe("one-time codes", () => {
   it("ends after five wrong tries, for the right code too, but only for that sign-in", async () => {
     const c = challenge("b@example.com");
     const [stranger, owner] = [await createChallenge(c), await createChallenge(c)];
-    const [right, ownersCode] = [await issueCode(stranger), await issueCode(owner)];
+    const [right, ownersCode] = [await createCode(stranger), await createCode(owner)];
     const wrong = right === "000000" ? "111111" : "000000";
     const got = [];
     for (let i = 0; i < 5; i++) got.push(await code(checkCode(stranger, wrong)));
@@ -32,7 +31,7 @@ describe("one-time codes", () => {
   });
   it("cannot be beaten by guessing in parallel", async () => {
     const id = await createChallenge(challenge("c@example.com"));
-    const right = await issueCode(id);
+    const right = await createCode(id);
     const guesses = Array.from({ length: 40 }, (_, i) => String(i).padStart(6, "0")).filter((g) => g !== right);
     await Promise.all(guesses.map((g) => code(checkCode(id, g))));
     expect(await code(checkCode(id, right))).toBe("OTP_EXPIRED");
@@ -40,8 +39,8 @@ describe("one-time codes", () => {
   it("belongs to one sign-in and doesn't open another", async () => {
     const c = challenge("c2@example.com");
     const [a, b] = [await createChallenge(c), await createChallenge(c)];
-    const value = await issueCode(a);
-    while ((await issueCode(b)) === value);
+    const value = await createCode(a);
+    while ((await createCode(b)) === value);
     expect(await code(checkCode(b, value))).toBe("OTP_WRONG");
   });
   it("waits a minute between codes, but a stranger elsewhere can't make the owner wait", async () => {
@@ -53,7 +52,7 @@ describe("one-time codes", () => {
   it("is sent 10 times a day from one place and 30 times in total, and a known browser still gets one", async () => {
     const c = challenge("e@example.com");
     const ask = async (address: string, from = c) => {
-      await clearWait(from, address);
+      await clearCodeWait(from, address);
       return code(limitCodes(from, address));
     };
     for (let place = 0; place < 3; place++) {
@@ -78,18 +77,13 @@ describe("one-time codes", () => {
     expect(limitAddress("10.0.0.1")).toBe("10.0.0.1");
     expect(limitAddress("::ffff:10.0.0.1")).toBe("::ffff:10.0.0.1");
   });
-  it("starts a counter's expiry on the first hit only", async () => {
-    const kv = new MemoryKv();
-    await kv.hit("k", 100);
-    expect((await kv.hit("k", 9999)).ttl).toBeLessThanOrEqual(100);
-  });
 });
 
 describe("the page after sign-in", () => {
   const signIn = async (email: string, next?: string) => {
     const c = { ...challenge(email), next };
     const id = await createChallenge(c);
-    return (await verifyOtp(id, await issueCode(id), "test")).next;
+    return (await verifyOtp(id, await createCode(id), "test")).next;
   };
   it("is the portal page the visitor wanted", async () => {
     await makeCandidate({ email: "next1@example.com" });

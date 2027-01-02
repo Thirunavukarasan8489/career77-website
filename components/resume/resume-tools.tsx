@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
 import { Sheet } from "@/components/ui/sheet";

@@ -15,7 +15,7 @@ const QUOTES_VALUES = /^(Mongo|BSON|Validat|Cast|Strict|Object(Parameter|Expecte
 const mask = (text: string) => text.replace(/[^\s"'<>,:;()]+@[^\s"'<>,;()]+/g, "[email]").replace(/\+?\d(?:[\s-]?\d){7,}/g, "[number]").slice(0, 300);
 
 /** Keeps what is needed to find the problem: kind, number, a safe message and the place in the code. */
-export function describeError(err: unknown, depth = 0): object {
+function describeError(err: unknown, depth = 0): object {
   if (!(err instanceof Error)) return { type: typeof err };
   return {
     type: err.name,

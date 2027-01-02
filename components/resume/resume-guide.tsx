@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useActionState, useState, useTransition } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import type { SectionKey } from "@/modules/resume/resume-version.model";
 import { api, errorText } from "@/lib/api-client";
 import { SCORE_NOTE } from "@/lib/site";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { answerMissingAction } from "@/modules/resume/resume.actions";
 import type { ResumeView } from "@/modules/resume/resume.controller";
 import { ResumePaper, SECTION_LABEL } from "./resume-paper";

@@ -3,13 +3,13 @@ import { ModuleCard } from "@/components/portal/module-card";
 import { PageHead } from "@/components/portal/page-head";
 import { requirePage } from "@/modules/auth/session";
 import { getRoadmap } from "@/modules/roadmap/roadmap.controller";
-import { listTraining } from "@/modules/training/training.controller";
+import { listTrainingModules } from "@/modules/training/training.controller";
 
 export const metadata: Metadata = { title: "Training" };
 
 export default async function TrainingPage() {
   const { candidateId } = await requirePage();
-  const [training, roadmap] = await Promise.all([listTraining(), getRoadmap(candidateId)]);
+  const [training, roadmap] = await Promise.all([listTrainingModules(), getRoadmap(candidateId)]);
   return (
     <>
       <PageHead title="Training">Pick a lesson. Starting one adds it to your roadmap.</PageHead>

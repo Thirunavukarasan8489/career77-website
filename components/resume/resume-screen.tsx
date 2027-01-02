@@ -1,5 +1,5 @@
 import { env } from "@/config/env";
-import { EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHead, SampleNote } from "@/components/portal/page-head";
 import { listVersions, type ResumeView } from "@/modules/resume/resume.controller";

@@ -3,14 +3,14 @@ import { notFound } from "next/navigation";
 import { TrainingModule } from "@/components/portal/training-module";
 import { requirePage } from "@/modules/auth/session";
 import { getModuleProgress } from "@/modules/roadmap/roadmap.controller";
-import { getTraining } from "@/modules/training/training.controller";
+import { getTrainingModule } from "@/modules/training/training.controller";
 
 export const metadata: Metadata = { title: "Lesson" };
 
 export default async function TrainingModulePage({ params }: PageProps<"/candidate/training/[moduleId]">) {
   const { candidateId } = await requirePage();
   const slug = (await params).moduleId;
-  const t = await getTraining(slug);
+  const t = await getTrainingModule(slug);
   if (!t) notFound();
   const progress = await getModuleProgress(candidateId, slug);
   // The right answers stay on the server until the candidate has answered.

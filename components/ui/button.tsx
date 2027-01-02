@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ButtonHTMLAttributes, ComponentProps } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 
 type Variant = "primary" | "ink" | "paper" | "outline" | "outline-light" | "ghost" | "accent" | "danger" | "on-panel" | "on-ink";
 type Size = "sm" | "md" | "lg" | "xl";

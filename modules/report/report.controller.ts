@@ -2,7 +2,7 @@ import "server-only";
 import { isObjectId } from "@/config/database";
 import { Report, type ReportDoc } from "./report.model";
 import { notFound } from "@/utils/errors";
-import { ROUND_LABEL } from "@/modules/interview/interview-engine";
+import { ROUND_LABEL } from "@/modules/interview/interview-rules";
 
 const SHORT = { introduction: "Intro", resume: "Resume", technical: "Tech", problem: "Problem", behavioural: "Behav.", final: "Final" } as const;
 

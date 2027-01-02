@@ -1,4 +1,4 @@
-# One image, two commands: the web server (default) and the worker (`node dist/jobs/worker.js`).
+# One image, two commands: the web server (default) and the worker (`node dist/jobs/job-worker.js`).
 FROM node:24-alpine AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

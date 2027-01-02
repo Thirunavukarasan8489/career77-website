@@ -3,14 +3,14 @@ import { isDuplicateKey, isObjectId, op } from "@/config/database";
 import { Resume, type ResumeDoc } from "./resume.model";
 import { ResumeVersion, SECTION_KEYS, type ResumeContent, type ResumeVersionDoc, type SectionKey } from "./resume-version.model";
 import { env } from "@/config/env";
-import { enqueue } from "@/jobs/queue";
-import { assertAiConsent } from "@/modules/candidate/consent";
+import { addJob } from "@/jobs/job-queue";
+import { assertAiConsent } from "@/modules/candidate/candidate-consent";
 import { reserve, reverse } from "@/modules/credit/credit.controller";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
 import { logger } from "@/config/logger";
-import { roleSkills } from "@/modules/skill/target-roles";
-import { deleteObject, downloadUrl, objectSize, uploadUrl } from "@/utils/storage";
+import { getRoleSkills } from "@/modules/skill/target-roles";
+import { deleteFile, getDownloadUrl, getFileSize, getUploadUrl } from "@/utils/storage";
 import { getCost } from "@/modules/subscription/plans";
 import { replaceLine } from "./resume-review";
 import { RESUME_TYPES } from "./resume.schema";
@@ -21,7 +21,7 @@ export async function createUpload(candidateId: string, f: { fileName: string; c
   await assertAiConsent(candidateId);
   const storageKey = `resumes/${candidateId}/${newId()}.${RESUME_TYPES[f.contentType]}`;
   const doc = await Resume.create({ candidateId, ...f, storageKey });
-  return { resumeId: String(doc._id), url: await uploadUrl(storageKey, f.contentType, f.size), contentType: f.contentType };
+  return { resumeId: String(doc._id), url: await getUploadUrl(storageKey, f.contentType, f.size), contentType: f.contentType };
 }
 
 /** Called once the browser has finished uploading. Holds the credits and queues the work. */
@@ -31,7 +31,7 @@ export async function confirmUpload(candidateId: string, resumeId: string, key: 
   if (!doc) throw notFound();
   if (doc.status !== "awaiting_upload") return { status: doc.status };
   await assertAiConsent(candidateId);
-  if ((await objectSize(doc.storageKey)) !== doc.size) throw new AppError(409, "UPLOAD_INCOMPLETE", "The upload didn't finish. Please try again.");
+  if ((await getFileSize(doc.storageKey)) !== doc.size) throw new AppError(409, "UPLOAD_INCOMPLETE", "The upload didn't finish. Please try again.");
 
   const { reservationId } = await reserve({ candidateId, amount: await getCost("resume_analysis"), reason: "Resume analysis", key: `resume:${resumeId}:${key}` });
   const claimed = await Resume.updateOne({ _id: resumeId, candidateId, status: "awaiting_upload" }, { $set: { status: "processing", reservationId } });
@@ -41,7 +41,7 @@ export async function confirmUpload(candidateId: string, resumeId: string, key: 
     if (now?.reservationId !== reservationId) await reverse(reservationId, "duplicate_request");
     return { status: now?.status ?? "processing" };
   }
-  await enqueue("resumeParse", { resumeId });
+  await addJob("readResume", { resumeId });
   return { status: "processing" };
 }
 
@@ -76,7 +76,7 @@ export async function createTailored(candidateId: string, role: string, key: str
   }
   try {
     const id = await addVersion({ candidateId: base.candidateId, resumeId: base.resumeId, label: `Tailored for ${role}`, targetRole: role, status: "processing", reservationId, content: base.content, facts: base.facts });
-    await enqueue("resumeAnalyse", { versionId: id });
+    await addJob("reviewResume", { versionId: id });
     return id;
   } catch (err) {
     await reverse(reservationId, "could_not_start");
@@ -91,7 +91,7 @@ async function load(candidateId: string, versionId: string) {
   return doc;
 }
 
-const rescore = (content: ResumeContent, role?: string) => overallScore(scoreSections(content, roleSkills(role)));
+const rescore = (content: ResumeContent, role?: string) => overallScore(scoreSections(content, getRoleSkills(role)));
 
 async function saveOrConflict(doc: { save(): Promise<unknown> }): Promise<void> {
   try {
@@ -104,7 +104,7 @@ async function saveOrConflict(doc: { save(): Promise<unknown> }): Promise<void> 
 
 /** An edit makes the old PDF wrong. The edit counts even if the file can't be removed: it then goes with the account. */
 async function removePdf(key: string | undefined): Promise<void> {
-  if (key) await deleteObject(key).catch((err: unknown) => logger.warn({ err }, "old resume PDF could not be deleted"));
+  if (key) await deleteFile(key).catch((err: unknown) => logger.warn({ err }, "old resume PDF could not be deleted"));
 }
 
 export async function decideSuggestion(candidateId: string, versionId: string, sid: string, d: { action: "accept" | "reject" } | { action: "edit"; text: string }) {
@@ -169,12 +169,12 @@ export async function requestPdf(candidateId: string, versionId: string): Promis
   // The name is saved first, so a repeated job writes the same file again instead of leaving one behind.
   await ResumeVersion.updateOne({ _id: doc._id, candidateId }, { $set: { pdf: { status: "processing", key: `exports/${candidateId}/${newId()}.pdf` } } });
   await removePdf(doc.pdf?.key);
-  await enqueue("pdfExport", { versionId });
+  await addJob("makeResumePdf", { versionId });
 }
 
 export async function getPdf(candidateId: string, versionId: string) {
   const doc = await load(candidateId, versionId);
-  if (doc.pdf?.status === "ready" && doc.pdf.key) return { status: "ready" as const, url: await downloadUrl(doc.pdf.key, `${doc.content.name || "resume"}-v${doc.number}.pdf`) };
+  if (doc.pdf?.status === "ready" && doc.pdf.key) return { status: "ready" as const, url: await getDownloadUrl(doc.pdf.key, `${doc.content.name || "resume"}-v${doc.number}.pdf`) };
   return { status: doc.pdf?.status ?? ("none" as const), message: doc.pdf?.failure ?? null };
 }
 
@@ -187,7 +187,7 @@ export type ResumeView = {
 };
 
 function toView(v: ResumeVersionDoc): ResumeView {
-  const scores = scoreSections(v.content, roleSkills(v.targetRole));
+  const scores = scoreSections(v.content, getRoleSkills(v.targetRole));
   return {
     id: String(v._id), number: v.number, label: v.label, targetRole: v.targetRole ?? null, status: v.status, failure: v.failure ?? null, score: v.score, source: v.source,
     // Copied field by field, so only what the page needs is sent to the browser.
@@ -214,11 +214,11 @@ export async function listVersions(candidateId: string) {
   return rows.map((r) => ({ id: String(r._id), number: r.number, label: r.label, status: r.status, score: r.score }));
 }
 
-export async function latestReady(candidateId: string): Promise<ResumeVersionDoc | null> {
+export async function findLatestResume(candidateId: string): Promise<ResumeVersionDoc | null> {
   return ResumeVersion.findOne({ candidateId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
 }
 
-export async function pendingUpload(candidateId: string) {
+export async function findRunningUpload(candidateId: string) {
   const r = await Resume.findOne({ candidateId, status: op({ $ne: "awaiting_upload" }) }).sort({ createdAt: -1 }).select("status failure").lean();
   return r && r.status !== "ready" ? { id: String(r._id), status: r.status, failure: r.failure ?? null } : null;
 }

@@ -3,18 +3,18 @@ import { isDuplicateKey, isObjectId, op } from "@/config/database";
 import { Interview, type InterviewDoc, type RoundKey, type Turn } from "./interview.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
 import { env } from "@/config/env";
-import { enqueue } from "@/jobs/queue";
-import { assertAiConsent, getConsent } from "@/modules/candidate/consent";
+import { addJob } from "@/jobs/job-queue";
+import { assertAiConsent, getConsent } from "@/modules/candidate/candidate-consent";
 import { reserve, reverse } from "@/modules/credit/credit.controller";
-import { latestReady } from "@/modules/resume/resume.controller";
+import { findLatestResume } from "@/modules/resume/resume.controller";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
 import { getCost } from "@/modules/subscription/plans";
 import { assertVoicePlan } from "@/modules/subscription/subscription.controller";
-import { currentTurn, nextStep, PLANS, remainingMs, ROUND_LABEL, type Step } from "./interview-engine";
-import { bankQuestion, nextQuestion } from "./interview-planner";
+import { getOpenTurn, getNextStep, INTERVIEW_TYPES, getTimeLeftMs, ROUND_LABEL, type Step } from "./interview-rules";
+import { getPreparedQuestion, writeQuestion } from "./interview-questions";
 
-export const voiceAvailable = () => env.VOICE_PROVIDER !== "none";
+export const isVoiceAvailable = () => env.VOICE_PROVIDER !== "none";
 
 export type InterviewView = {
   id: string; role: string; mode: "text" | "voice"; status: InterviewDoc["status"];
@@ -24,15 +24,15 @@ export type InterviewView = {
   transcript: { question: string; answer: string }[];
 };
 
-export function toView(i: InterviewDoc, now = new Date()): InterviewView {
+export function toInterviewView(i: InterviewDoc, now = new Date()): InterviewView {
   const last = i.turns[i.turns.length - 1];
   return {
     id: String(i._id), role: i.role, mode: i.mode, status: i.status,
     rounds: i.rounds.map((key) => ({ key, label: ROUND_LABEL[key] })),
     currentRound: last ? i.rounds.indexOf(last.round) : 0,
     question: last?.question ?? "",
-    turnId: currentTurn(i.turns)?.id ?? null,
-    remainingSec: Math.round(remainingMs(i, now) / 1000),
+    turnId: getOpenTurn(i.turns)?.id ?? null,
+    remainingSec: Math.round(getTimeLeftMs(i, now) / 1000),
     paused: Boolean(i.pausedAt), recording: i.recording, reportId: i.reportId ? String(i.reportId) : null,
     transcript: i.turns.filter((t) => t.answer !== undefined).map((t) => ({ question: t.question, answer: t.answer ?? "" })),
   };
@@ -45,20 +45,20 @@ export async function createInterview(
 ): Promise<{ id: string }> {
   await assertAiConsent(candidateId);
   if (input.mode === "voice") {
-    if (!voiceAvailable()) throw new AppError(503, "VOICE_UNAVAILABLE", "Voice interviews aren't open yet. You can start in text now.");
+    if (!isVoiceAvailable()) throw new AppError(503, "VOICE_UNAVAILABLE", "Voice interviews aren't open yet. You can start in text now.");
     await assertVoicePlan(candidateId);
   }
-  const plan = PLANS[input.type];
+  const plan = INTERVIEW_TYPES[input.type];
   // The hold lasts longer than the interview plus pauses, so a slow finish does not lose it.
   const { reservationId } = await reserve({
     candidateId, key: `interview:${key}`, holdMin: plan.durationMin + 90,
     amount: await getCost(input.mode === "voice" ? "interview_voice" : "interview_text"),
     reason: `${input.role} · ${input.mode === "voice" ? "Voice" : "Text"} interview`,
   });
-  const resume = await latestReady(candidateId);
+  const resume = await findLatestResume(candidateId);
   const round = plan.rounds[0] ?? "introduction";
   const now = new Date();
-  const first: Turn = { id: newId(), round, followUp: false, question: bankQuestion(round, false, input.role, []), askedAt: now };
+  const first: Turn = { id: newId(), round, followUp: false, question: getPreparedQuestion(round, false, input.role, []), askedAt: now };
   try {
     const doc = await Interview.create({
       candidateId, ...input, rounds: [...plan.rounds], durationMin: plan.durationMin, startedAt: now, turns: [first], reservationId,
@@ -75,7 +75,7 @@ export async function createInterview(
   }
 }
 
-async function own(candidateId: string, id: string): Promise<InterviewDoc> {
+async function findOwnInterview(candidateId: string, id: string): Promise<InterviewDoc> {
   const doc = isObjectId(id) ? await Interview.findOne({ _id: id, candidateId }).lean<InterviewDoc>() : null;
   if (!doc) throw notFound();
   return doc;
@@ -87,7 +87,7 @@ export async function findRunningInterview(candidateId: string): Promise<string 
 }
 
 export async function getInterview(candidateId: string, id: string): Promise<InterviewView> {
-  return toView(await own(candidateId, id));
+  return toInterviewView(await findOwnInterview(candidateId, id));
 }
 
 /**
@@ -95,10 +95,10 @@ export async function getInterview(candidateId: string, id: string): Promise<Int
  * so a repeated request cannot answer twice or skip a round.
  */
 export async function answerTurn(candidateId: string, id: string, input: { turnId: string; answer: string; spoken: boolean }) {
-  const before = await own(candidateId, id);
+  const before = await findOwnInterview(candidateId, id);
   if (before.status !== "live") throw new AppError(409, "INTERVIEW_ENDED", "This interview has ended.");
   if (before.pausedAt) throw new AppError(409, "INTERVIEW_PAUSED", "Resume the interview to answer.");
-  const open = currentTurn(before.turns);
+  const open = getOpenTurn(before.turns);
   const last = before.turns[before.turns.length - 1];
   const now = new Date();
 
@@ -112,8 +112,8 @@ export async function answerTurn(candidateId: string, id: string, input: { turnI
     );
     if (!res.modifiedCount) throw new AppError(409, "STALE_TURN", "That question has already been answered. Refresh to continue.");
   }
-  const doc = await own(candidateId, id);
-  return { doc, step: nextStep(doc, now) };
+  const doc = await findOwnInterview(candidateId, id);
+  return { doc, step: getNextStep(doc, now) };
 }
 
 export type TurnEvent = { event: "delta"; text: string } | { event: "replace"; text: string } | { event: "state"; view: InterviewView };
@@ -128,7 +128,7 @@ export async function* continueInterview(doc: InterviewDoc, step: Step): AsyncGe
   }
   const resume = doc.resumeVersionId ? await ResumeVersion.findOne({ _id: doc.resumeVersionId, candidateId }).select("content").lean() : null;
   let question = "";
-  for await (const part of nextQuestion(doc, step, resume?.content ?? null)) {
+  for await (const part of writeQuestion(doc, step, resume?.content ?? null)) {
     if (part.startsWith("\u0000")) {
       question = part.slice(1);
       yield { event: "replace", text: question };
@@ -144,7 +144,7 @@ export async function* continueInterview(doc: InterviewDoc, step: Step): AsyncGe
 }
 
 export async function controlInterview(candidateId: string, id: string, action: "pause" | "resume" | "to_text"): Promise<InterviewView> {
-  const doc = await own(candidateId, id);
+  const doc = await findOwnInterview(candidateId, id);
   if (doc.status !== "live") throw new AppError(409, "INTERVIEW_ENDED", "This interview has ended.");
   const now = new Date();
   if (action === "pause" && !doc.pausedAt) {
@@ -160,24 +160,24 @@ export async function controlInterview(candidateId: string, id: string, action: 
 
 /** Ends once. With no answers there is nothing to report, so the credits go straight back. */
 export async function endInterview(candidateId: string, id: string): Promise<{ status: string }> {
-  const doc = await own(candidateId, id);
+  const doc = await findOwnInterview(candidateId, id);
   if (doc.status !== "live") return { status: doc.status };
   const answered = doc.turns.some((t) => t.answer !== undefined);
   const status = answered ? "processing" : "cancelled";
   const res = await Interview.updateOne({ _id: id, candidateId, status: "live" }, { $set: { status, endedAt: new Date(), pausedAt: null } });
-  if (!res.modifiedCount) return { status: (await own(candidateId, id)).status };
-  if (answered) await enqueue("interviewReport", { interviewId: id });
+  if (!res.modifiedCount) return { status: (await findOwnInterview(candidateId, id)).status };
+  if (answered) await addJob("writeReport", { interviewId: id });
   else await reverse(doc.reservationId, "no_answers");
   return { status };
 }
 
 /** Closes interviews whose tab was shut. Run by the maintenance job. */
-export async function closeAbandoned(now = new Date()): Promise<number> {
+export async function closeAbandonedInterviews(now = new Date()): Promise<number> {
   const rows = await Interview.find({ status: "live", startedAt: op({ $lt: new Date(now.getTime() - 12 * 60_000) }) }).limit(500).lean<InterviewDoc[]>();
   let n = 0;
   for (const i of rows) {
     const pausedTooLong = i.pausedAt && now.getTime() - i.pausedAt.getTime() > 30 * 60_000;
-    if (pausedTooLong || (!i.pausedAt && remainingMs(i, now) === 0)) {
+    if (pausedTooLong || (!i.pausedAt && getTimeLeftMs(i, now) === 0)) {
       await endInterview(String(i.candidateId), String(i._id));
       n++;
     }

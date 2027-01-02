@@ -3,14 +3,14 @@ import { isObjectId, op } from "@/config/database";
 import { Report, type ReportDoc } from "@/modules/report/report.model";
 import { Roadmap, type RoadmapDoc } from "./roadmap.model";
 import { AppError, notFound } from "@/utils/errors";
-import { getTraining, listTraining } from "@/modules/training/training.controller";
+import { getTrainingModule, listTrainingModules } from "@/modules/training/training.controller";
 
 export type RoadmapItem = { slug: string; title: string; summary: string; minutes: number; reason: string; lessons: number; done: number; complete: boolean };
 
 const matches = (skill: string, tags: string[]) => tags.some((t) => t.toLowerCase() === skill.toLowerCase() || t.toLowerCase().includes(skill.toLowerCase()) || skill.toLowerCase().includes(t.toLowerCase()));
 
 export async function getRoadmap(candidateId: string): Promise<RoadmapItem[]> {
-  const [doc, training] = await Promise.all([Roadmap.findOne({ candidateId }).lean<RoadmapDoc>(), listTraining()]);
+  const [doc, training] = await Promise.all([Roadmap.findOne({ candidateId }).lean<RoadmapDoc>(), listTrainingModules()]);
   return (doc?.modules ?? []).flatMap((m) => {
     const t = training.find((x) => x.slug === m.slug);
     return t ? [{ slug: t.slug, title: t.title, summary: t.summary, minutes: t.minutes, reason: m.reason, lessons: t.lessons.length, done: Math.min(m.lessonsDone.length, t.lessons.length), complete: Boolean(m.completedAt) }] : [];
@@ -27,7 +27,7 @@ async function push(candidateId: string, slug: string, reason: string, reportId?
 export async function addWeakSkills(candidateId: string, reportId: string): Promise<{ added: number; uncovered: string[] }> {
   const report = isObjectId(reportId) ? await Report.findOne({ _id: reportId, candidateId }).select("skills role").lean<ReportDoc>() : null;
   if (!report) throw notFound();
-  const training = await listTraining();
+  const training = await listTrainingModules();
   let added = 0;
   const uncovered: string[] = [];
   for (const s of report.skills.filter((x) => x.score < 7)) {
@@ -46,7 +46,7 @@ export async function getModuleProgress(candidateId: string, slug: string) {
 }
 
 export async function completeLesson(candidateId: string, slug: string, lesson: number): Promise<void> {
-  const t = await getTraining(slug);
+  const t = await getTrainingModule(slug);
   if (!t || !t.lessons[lesson]) throw notFound();
   await push(candidateId, slug, "You chose this lesson");
   await Roadmap.updateOne({ candidateId, "modules.slug": slug }, { $addToSet: { "modules.$.lessonsDone": lesson } });
@@ -54,7 +54,7 @@ export async function completeLesson(candidateId: string, slug: string, lesson: 
 
 /** Answers are marked on the server. The module is complete when every lesson is done and every answer is right. */
 export async function submitQuiz(candidateId: string, slug: string, answers: number[]): Promise<{ correct: number; total: number; results: { right: boolean; why: string }[] }> {
-  const t = await getTraining(slug);
+  const t = await getTrainingModule(slug);
   if (!t) throw notFound();
   if (answers.length !== t.quiz.length) throw new AppError(400, "INCOMPLETE", "Answer every question first.");
   const results = t.quiz.map((q, i) => ({ right: q.answer === answers[i], why: q.why }));

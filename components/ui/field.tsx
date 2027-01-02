@@ -1,8 +1,8 @@
 import type { InputHTMLAttributes, ReactNode, TextareaHTMLAttributes } from "react";
-import { cn } from "@/lib/utils";
-import { Notice } from "./bits";
+import { cn } from "@/lib/class-names";
+import { Notice } from "@/components/ui/notice";
 
-export const inputClass =
+const inputClass =
   "block w-full rounded-input border-[1.5px] border-outline bg-surface px-[18px] text-[16px] text-text placeholder:text-text-var aria-[invalid=true]:border-error";
 
 function Wrap({ id, label, hint, error, children, className }: { id: string; label: string; hint?: ReactNode; error?: string; children: ReactNode; className?: string }) {

@@ -1,4 +1,4 @@
-import { ogImage, ogSize } from "@/lib/og";
+import { ogImage, ogSize } from "@/lib/share-image";
 
 export const alt = "Career77 AI interview coach";
 export const size = ogSize;

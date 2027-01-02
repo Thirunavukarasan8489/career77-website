@@ -1,7 +1,7 @@
 import "server-only";
 import { Report, type ReportDoc } from "@/modules/report/report.model";
-import { latestReady } from "@/modules/resume/resume.controller";
-import { roleSkills } from "./target-roles";
+import { findLatestResume } from "@/modules/resume/resume.controller";
+import { getRoleSkills } from "./target-roles";
 
 export type SkillRow = { name: string; value: number | null; onResume: boolean };
 
@@ -15,10 +15,10 @@ const same = (a: string, b: string) => {
 export async function getSkillProgress(candidateId: string, role?: string): Promise<SkillRow[]> {
   const [reports, resume] = await Promise.all([
     Report.find({ candidateId, ...(role ? { role } : {}) }).sort({ createdAt: -1 }).limit(5).select("skills").lean<ReportDoc[]>(),
-    latestReady(candidateId),
+    findLatestResume(candidateId),
   ]);
   const scored = reports.flatMap((r) => r.skills);
-  const names = [...roleSkills(role)];
+  const names = [...getRoleSkills(role)];
   for (const s of scored) if (!names.some((n) => same(n, s.name))) names.push(s.name);
   const listed = resume?.content.skills ?? [];
   return names

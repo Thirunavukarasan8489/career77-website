@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageHead } from "@/components/portal/page-head";
-import { EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { shortDate } from "@/lib/utils";
+import { formatShortDate } from "@/lib/format";
 import { requirePage } from "@/modules/auth/session";
 import { listInterviews } from "@/modules/interview/interview.controller";
 import { candidatePath } from "@/lib/site";
@@ -31,7 +31,7 @@ export default async function InterviewsPage() {
                 <li key={i.id} className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-outline py-4 first:border-0">
                   <div>
                     <p className="text-[16px] font-semibold leading-6">{title}</p>
-                    <p className="text-[13px] leading-6 text-text-var">{shortDate(i.at)} · {i.rounds} rounds{i.minutes ? ` · ${i.minutes} min` : ""} · {STATUS[i.status]}</p>
+                    <p className="text-[13px] leading-6 text-text-var">{formatShortDate(i.at)} · {i.rounds} rounds{i.minutes ? ` · ${i.minutes} min` : ""} · {STATUS[i.status]}</p>
                   </div>
                   {href && <Link href={href} className="inline-flex min-h-11 items-center font-semibold text-primary hover:underline">{i.status === "live" ? "Continue" : i.status === "processing" ? "Check progress" : "Read report"}<span className="sr-only">: {title}</span></Link>}
                 </li>

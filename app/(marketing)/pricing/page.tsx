@@ -1,9 +1,10 @@
-import { lead, pageTitle } from "@/components/marketing/parts";
+import { lead, pageTitle } from "@/components/marketing/page-text";
 import { PlanPicker } from "@/components/marketing/plan-picker";
 import { JsonLd } from "@/components/seo/json-ld";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta } from "@/lib/page-meta";
 import { SITE_URL } from "@/lib/site";
-import { cn, creditsLabel } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { formatCredits } from "@/lib/format";
 import { getPublicPlans } from "@/modules/subscription/plans";
 
 export const metadata = pageMeta(
@@ -53,7 +54,7 @@ export default async function PricingPage() {
               {costs.map((c) => (
                 <tr key={c.key} className="border-t border-outline">
                   <th scope="row" className="px-6 py-[18px] font-semibold">{c.label}</th>
-                  <td className="px-6 py-[18px] text-text-soft">{creditsLabel(c.credits)}</td>
+                  <td className="px-6 py-[18px] text-text-soft">{formatCredits(c.credits)}</td>
                   <td className="px-6 py-[18px] text-text-soft">{c.plans.join(" · ")}</td>
                 </tr>
               ))}

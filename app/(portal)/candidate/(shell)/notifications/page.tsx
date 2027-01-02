@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { NotificationList } from "@/components/portal/notification-list";
 import { PageHead } from "@/components/portal/page-head";
-import { EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requirePage } from "@/modules/auth/session";

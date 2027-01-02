@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { Eyebrow, lead, pageTitle } from "@/components/marketing/parts";
-import { SkillBar } from "@/components/ui/bits";
+import { Eyebrow, lead, pageTitle } from "@/components/marketing/page-text";
+import { SkillBar } from "@/components/ui/progress-bar";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass, type Tone } from "@/components/ui/card";
-import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
+import { pageMeta } from "@/lib/page-meta";
+import { cn } from "@/lib/class-names";
 
 export const metadata = pageMeta(
   "/features",

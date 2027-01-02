@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import { SECTION_KEYS, type MissingInfo, type ResumeContent, type Suggestion } from "./resume-version.model";
-import { runJson } from "@/modules/ai/ai-client";
-import { findInventedFacts } from "@/modules/ai/fact-guard";
+import { askForJson } from "@/modules/ai/ai-client";
+import { findInventedFacts } from "@/modules/ai/check-facts";
 import { RESUME_REVIEW } from "@/modules/ai/prompts";
 import { newId } from "@/utils/ids";
 import { logger } from "@/config/logger";
@@ -15,7 +15,7 @@ const reviewSchema = z.object({
 type Review = z.infer<typeof reviewSchema>;
 
 /** Every fact the AI is allowed to use. */
-export function knownFacts(c: ResumeContent, facts: string[]): string[] {
+function knownFacts(c: ResumeContent, facts: string[]): string[] {
   return [
     c.summary, ...c.skills, ...c.education, ...facts,
     ...c.experience.flatMap((e) => [e.title, e.org, e.dates, ...e.bullets]),
@@ -23,7 +23,7 @@ export function knownFacts(c: ResumeContent, facts: string[]): string[] {
   ].filter(Boolean);
 }
 
-export function findLine(c: ResumeContent, section: string, line: string): boolean {
+function findLine(c: ResumeContent, section: string, line: string): boolean {
   if (section === "summary") return c.summary === line;
   if (section === "experience") return c.experience.some((e) => e.bullets.includes(line));
   if (section === "projects") return c.projects.some((p) => p.detail === line);
@@ -79,7 +79,7 @@ function sampleReview(c: ResumeContent): Review {
 }
 
 export async function reviewResume(content: ResumeContent, facts: string[], targetRole?: string): Promise<{ suggestions: Suggestion[]; missing: MissingInfo[]; source: "ai" | "sample" }> {
-  const { output, source } = await runJson({
+  const { output, source } = await askForJson({
     prompt: RESUME_REVIEW,
     tier: "analysis",
     // Contact details are not needed for coaching, so they are not sent.

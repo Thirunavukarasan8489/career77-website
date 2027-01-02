@@ -1,8 +1,8 @@
-import { Eyebrow } from "@/components/marketing/parts";
+import { Eyebrow } from "@/components/marketing/page-text";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass } from "@/components/ui/card";
-import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
+import { pageMeta } from "@/lib/page-meta";
+import { cn } from "@/lib/class-names";
 
 export const metadata = pageMeta(
   "/about",

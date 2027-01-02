@@ -2,10 +2,10 @@
 
 import { useActionState, useState } from "react";
 import { Turnstile } from "@/components/auth/turnstile";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { TextArea, TextField } from "@/components/ui/field";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { sendContact } from "@/modules/support/support.actions";
 import { CONTACT_TOPICS } from "@/modules/support/support.schema";
 

@@ -3,14 +3,14 @@ import { describe, expect, it } from "vitest";
 import type { Turn } from "@/modules/interview/interview.model";
 import type { ResumeContent } from "@/modules/resume/resume-version.model";
 import { safeNext } from "@/lib/site";
-import { appearsIn, findInventedFacts } from "@/modules/ai/fact-guard";
+import { appearsIn, findInventedFacts } from "@/modules/ai/check-facts";
 import { parseIdentifier } from "@/modules/auth/auth.schema";
 import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";
 import { clientIp } from "@/middleware/rate-limit";
-import { isVague, nextStep, PLANS, remainingMs } from "@/modules/interview/interview-engine";
-import { groupAnswers, metrics } from "@/modules/interview/interview-report";
+import { isVagueAnswer, getNextStep, INTERVIEW_TYPES, getTimeLeftMs } from "@/modules/interview/interview-rules";
+import { groupAnswers, measureAnswers } from "@/modules/report/build-report";
 import { verifyWebhook } from "@/modules/payment/cashfree";
-import { checkFile } from "@/modules/resume/resume-file";
+import { checkResumeFile } from "@/modules/resume/resume-file";
 import { keepOnlyCopied, parseByHeadings } from "@/modules/resume/resume-parser";
 import { overallScore, scoreSections } from "@/modules/resume/resume-score";
 import { addMonth } from "@/modules/subscription/subscription.controller";
@@ -34,7 +34,7 @@ describe("fact guard", () => {
 
 describe("interview engine", () => {
   const t0 = new Date("2026-01-01T10:00:00Z");
-  const base = { rounds: [...PLANS.full.rounds], startedAt: t0, durationMin: 30, pausedAt: null, pausedMs: 0 };
+  const base = { rounds: [...INTERVIEW_TYPES.full.rounds], startedAt: t0, durationMin: 30, pausedAt: null, pausedMs: 0 };
   const long = "First I measured the page because it felt slow, then I split the bundle so that the chart loaded later, and as a result the table appeared at once. After that I added a check so it would stay fast.";
   const turn = (round: Turn["round"], answer?: string, followUp = false): Turn => ({ id: round + followUp, round, followUp, question: "q", answer, askedAt: t0 });
   const at = (min: number) => new Date(t0.getTime() + min * 60_000);
@@ -43,7 +43,7 @@ describe("interview engine", () => {
     const turns: Turn[] = [];
     const seen: string[] = [];
     for (let i = 0; i < 20; i++) {
-      const step = nextStep({ ...base, turns }, at(i));
+      const step = getNextStep({ ...base, turns }, at(i));
       if (step.kind === "finish") {
         expect(step.reason).toBe("completed");
         break;
@@ -51,32 +51,32 @@ describe("interview engine", () => {
       seen.push(step.round);
       turns.push(turn(step.round, long));
     }
-    expect(seen).toEqual(PLANS.full.rounds);
+    expect(seen).toEqual(INTERVIEW_TYPES.full.rounds);
   });
   it("asks one follow-up after a vague answer, and only one", () => {
-    const first = nextStep({ ...base, turns: [turn("technical", "It depends.")] }, at(5));
+    const first = getNextStep({ ...base, turns: [turn("technical", "It depends.")] }, at(5));
     expect(first).toMatchObject({ kind: "ask", round: "technical", followUp: true });
-    const second = nextStep({ ...base, turns: [turn("technical", "It depends."), turn("technical", "Not sure.", true)] }, at(6));
+    const second = getNextStep({ ...base, turns: [turn("technical", "It depends."), turn("technical", "Not sure.", true)] }, at(6));
     expect(second).toMatchObject({ kind: "ask", round: "problem", followUp: false });
   });
   it("jumps to the final round when time is short, and stops at zero", () => {
-    expect(nextStep({ ...base, turns: [turn("resume", long)] }, at(28.5))).toMatchObject({ kind: "ask", round: "final" });
-    expect(nextStep({ ...base, turns: [turn("resume", long)] }, at(31))).toEqual({ kind: "finish", reason: "time_up" });
+    expect(getNextStep({ ...base, turns: [turn("resume", long)] }, at(28.5))).toMatchObject({ kind: "ask", round: "final" });
+    expect(getNextStep({ ...base, turns: [turn("resume", long)] }, at(31))).toEqual({ kind: "finish", reason: "time_up" });
   });
   it("does not count paused time", () => {
-    expect(remainingMs({ ...base, turns: [], pausedMs: 5 * 60_000 }, at(20))).toBe(15 * 60_000);
-    expect(remainingMs({ ...base, turns: [], pausedAt: at(10) }, at(25))).toBe(20 * 60_000);
+    expect(getTimeLeftMs({ ...base, turns: [], pausedMs: 5 * 60_000 }, at(20))).toBe(15 * 60_000);
+    expect(getTimeLeftMs({ ...base, turns: [], pausedAt: at(10) }, at(25))).toBe(20 * 60_000);
   });
   it("tells vague answers from concrete ones", () => {
-    expect(isVague("I just did my work.")).toBe(true);
-    expect(isVague(long)).toBe(false);
+    expect(isVagueAnswer("I just did my work.")).toBe(true);
+    expect(isVagueAnswer(long)).toBe(false);
   });
   it("judges a follow-up with its main question", () => {
     const g = groupAnswers([turn("technical", "a"), turn("technical", "b", true), turn("problem", "c"), turn("final")]);
     expect(g).toHaveLength(2);
     expect(g[0]?.answer).toContain("b");
   });
-  it("counts filler words", () => expect(metrics([turn("final", "Basically I basically did it, actually.")])).toMatchObject({ fillers: 3, topFiller: "basically", topFillerCount: 2, wpm: null }));
+  it("counts filler words", () => expect(measureAnswers([turn("final", "Basically I basically did it, actually.")])).toMatchObject({ fillers: 3, topFiller: "basically", topFillerCount: 2, wpm: null }));
 });
 
 describe("resume", () => {
@@ -115,10 +115,10 @@ B.E. Computer Science · PSG College of Technology · 2023`;
     expect(overallScore(scoreSections({ name: "", location: "", email: "", phone: "", summary: "", experience: [], projects: [], skills: [], education: [] }))).toBe(0);
   });
   it("refuses files that are not what they claim, or that carry scripts", () => {
-    expect(() => checkFile(Buffer.from("hello"), "pdf")).toThrow();
-    expect(() => checkFile(Buffer.from("%PDF-1.7\n/OpenAction << /JavaScript (x) >>"), "pdf")).toThrow();
-    expect(() => checkFile(Buffer.from("%PDF-1.7\nplain"), "pdf")).not.toThrow();
-    expect(() => checkFile(Buffer.from("PK\u0003\u0004 not a zip"), "docx")).toThrow();
+    expect(() => checkResumeFile(Buffer.from("hello"), "pdf")).toThrow();
+    expect(() => checkResumeFile(Buffer.from("%PDF-1.7\n/OpenAction << /JavaScript (x) >>"), "pdf")).toThrow();
+    expect(() => checkResumeFile(Buffer.from("%PDF-1.7\nplain"), "pdf")).not.toThrow();
+    expect(() => checkResumeFile(Buffer.from("PK\u0003\u0004 not a zip"), "docx")).toThrow();
   });
 });
 

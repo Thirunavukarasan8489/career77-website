@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { CloseIcon } from "./icons";
 
 /** A modal built on <dialog>, so focus trapping, Esc and the backdrop come from the browser. Bottom sheet on phones, centred card above. */

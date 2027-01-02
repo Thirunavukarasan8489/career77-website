@@ -4,7 +4,7 @@ import { authCard, AuthTitle } from "@/components/auth/auth-title";
 import { OnboardingForm } from "@/components/portal/profile-forms";
 import { Logo } from "@/components/ui/logo";
 import { requirePage } from "@/modules/auth/session";
-import { getConsents } from "@/modules/candidate/consent";
+import { getConsents } from "@/modules/candidate/candidate-consent";
 import { toProfile } from "@/modules/candidate/candidate.controller";
 import { ROLES } from "@/modules/skill/target-roles";
 import { candidatePath } from "@/lib/site";

@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { ContactForm } from "@/components/marketing/contact-form";
-import { lead } from "@/components/marketing/parts";
+import { lead } from "@/components/marketing/page-text";
 import contact from "@/content/contact.json";
-import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
+import { pageMeta } from "@/lib/page-meta";
+import { cn } from "@/lib/class-names";
 
 export const metadata = pageMeta(
   "/contact",

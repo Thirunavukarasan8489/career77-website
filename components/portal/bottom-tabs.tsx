@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { ChartIcon, DocIcon, HomeIcon, MicIcon, MoreIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { candidatePath } from "@/lib/site";
 
 const TABS = [

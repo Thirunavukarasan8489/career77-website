@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { AuthForm } from "@/components/auth/auth-form";
 import { authCard, AuthTitle } from "@/components/auth/auth-title";
-import { Skeleton } from "@/components/ui/bits";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export const metadata: Metadata = { title: "Sign up or log in" };
 

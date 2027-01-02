@@ -2,13 +2,13 @@ import { AppBar } from "@/components/portal/app-bar";
 import { BottomTabs } from "@/components/portal/bottom-tabs";
 import { requirePage } from "@/modules/auth/session";
 import { getBalance } from "@/modules/credit/credit.controller";
-import { unreadCount } from "@/modules/notification/notification.controller";
+import { countUnreadNotifications } from "@/modules/notification/notification.controller";
 
 export const instant = false;
 
 export default async function ShellLayout({ children }: LayoutProps<"/candidate">) {
   const { candidateId, candidate } = await requirePage();
-  const [credits, unread] = await Promise.all([getBalance(candidateId), unreadCount(candidateId)]);
+  const [credits, unread] = await Promise.all([getBalance(candidateId), countUnreadNotifications(candidateId)]);
   return (
     <>
       <a href="#main" className="sr-only z-50 rounded-chip bg-card px-5 py-3 font-bold focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>

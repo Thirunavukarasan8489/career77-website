@@ -59,7 +59,7 @@ function checkRealSize(buf: Buffer, { method, packed, size, at }: ZipEntry): voi
 }
 
 /** The browser's file type is only a claim, so the content is checked before any parser opens it. */
-export function checkFile(buf: Buffer, kind: "pdf" | "docx"): void {
+export function checkResumeFile(buf: Buffer, kind: "pdf" | "docx"): void {
   if (kind === "pdf") {
     if (!buf.subarray(0, 1024).includes("%PDF-")) throw new ResumeFileError("That file isn't a real PDF.");
     const raw = buf.toString("latin1");
@@ -118,7 +118,7 @@ function readInThread(buf: Buffer, kind: "pdf" | "docx", timeoutMs: number): Pro
 // One file at a time in each process, so that many uploads together can't use up the memory either.
 let last: Promise<unknown> = Promise.resolve();
 
-export async function extractText(buf: Buffer, kind: "pdf" | "docx", timeoutMs = TIMEOUT_MS): Promise<string> {
+export async function readResumeText(buf: Buffer, kind: "pdf" | "docx", timeoutMs = TIMEOUT_MS): Promise<string> {
   const turn = last.then(() => readInThread(buf, kind, timeoutMs));
   last = turn.catch(() => undefined);
   const { text, problem } = await turn;

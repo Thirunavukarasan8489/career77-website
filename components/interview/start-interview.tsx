@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent } from "react";
-import { ChoiceChips } from "@/components/portal/profile-forms";
-import { Notice } from "@/components/ui/bits";
+import { ChoiceChips } from "@/components/ui/choice-chips";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";

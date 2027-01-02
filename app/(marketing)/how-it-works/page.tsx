@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { pageTitle } from "@/components/marketing/parts";
+import { pageTitle } from "@/components/marketing/page-text";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass, type Tone } from "@/components/ui/card";
 import { CheckIcon, UploadIcon } from "@/components/ui/icons";
-import { pageMeta } from "@/lib/seo";
-import { cn } from "@/lib/utils";
+import { pageMeta } from "@/lib/page-meta";
+import { cn } from "@/lib/class-names";
 
 export const metadata = pageMeta(
   "/how-it-works",

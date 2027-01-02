@@ -4,7 +4,7 @@ import { Payment } from "@/modules/payment/payment.model";
 import { Plan } from "@/modules/subscription/plan.model";
 import { Subscription } from "@/modules/subscription/subscription.model";
 import { WebhookEvent } from "@/modules/payment/webhook-event.model";
-import { clearBalanceCache, getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/modules/credit/credit.controller";
+import { getBalance, grant, reserve, reverse, reverseExpired, settle } from "@/modules/credit/credit.controller";
 import { handleWebhook, startOrder } from "@/modules/payment/payment.controller";
 import { getSubscription, renewDue, startFreePlan } from "@/modules/subscription/subscription.controller";
 import { code, makeCandidate, withDatabase } from "./helpers";
@@ -62,7 +62,6 @@ describe("payments", () => {
     await order(id, "o1");
     await Promise.all([handleWebhook("e1", event("o1", 499)), handleWebhook("e1", event("o1", 499)), handleWebhook("e2", event("o1", 499))]);
     expect(await handleWebhook("e1", event("o1", 499))).toBe(false);
-    await clearBalanceCache(id);
     expect(await getBalance(id)).toBe(120);
     expect((await getSubscription(id)).plan.code).toBe("plus");
     expect(await CreditLedger.countDocuments({ candidateId: id })).toBe(1);

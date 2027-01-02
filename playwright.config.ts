@@ -15,5 +15,5 @@ export default defineConfig({
     { name: "phone", use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } },
     { name: "desktop", use: { viewport: { width: 1440, height: 900 } } },
   ],
-  webServer: { command: "node scripts/e2e-server.mjs", url: `http://localhost:${port}/api/health`, reuseExistingServer: local, timeout: 120_000 },
+  webServer: { command: "node scripts/start-test-server.mjs", url: `http://localhost:${port}/api/health`, reuseExistingServer: local, timeout: 120_000 },
 });

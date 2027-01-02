@@ -1,8 +1,8 @@
 import "server-only";
-import { kv } from "@/config/redis";
 import { env } from "@/config/env";
 import { AppError } from "@/utils/errors";
 import { sha256 } from "@/utils/ids";
+import { addToCount } from "@/utils/temporary-values";
 
 export type LimitRule = { key: string; max: number; windowSec: number; by: "ip" | "candidate" };
 
@@ -36,11 +36,11 @@ const waitText = (sec: number) => {
   return minutes < 90 ? `${minutes} minutes` : `${Math.ceil(minutes / 60)} hours`;
 };
 
-export async function limitBy(key: string, id: string, max: number, windowSec: number): Promise<void> {
+export async function limitRequests(key: string, id: string, max: number, windowSec: number): Promise<void> {
   // The id may be an email or an IP address, so only its hash is stored.
-  const { count, ttl } = await kv().hit(`rl:${key}:${sha256(id).slice(0, 32)}`, windowSec);
+  const { count, secondsLeft } = await addToCount(`rl:${key}:${sha256(id).slice(0, 32)}`, windowSec);
   if (count > max) {
-    throw new AppError(429, "RATE_LIMITED", `Too many tries. Please wait ${waitText(ttl)} and try again.`, ttl);
+    throw new AppError(429, "RATE_LIMITED", `Too many tries. Please wait ${waitText(secondsLeft)} and try again.`, secondsLeft);
   }
 }
 
@@ -48,11 +48,11 @@ export async function limitBy(key: string, id: string, max: number, windowSec: n
  * For every change that has no limit of its own. Without sign-in it counts by address, and a college or a
  * mobile network shares one address, so that number is higher.
  */
-export function limitWrites(headers: Headers, candidateId: string | null): Promise<void> {
-  return candidateId ? limitBy("write", `u:${candidateId}`, 60, 60) : limitBy("write", `ip:${visitorAddress(headers)}`, 300, 60);
+export function limitChanges(headers: Headers, candidateId: string | null): Promise<void> {
+  return candidateId ? limitRequests("write", `u:${candidateId}`, 60, 60) : limitRequests("write", `ip:${visitorAddress(headers)}`, 300, 60);
 }
 
-export function rateLimit(rule: LimitRule, headers: Headers, candidateId: string | null): Promise<void> {
+export function limitRoute(rule: LimitRule, headers: Headers, candidateId: string | null): Promise<void> {
   const id = rule.by === "candidate" && candidateId ? `u:${candidateId}` : `ip:${visitorAddress(headers)}`;
-  return limitBy(rule.key, id, rule.max, rule.windowSec);
+  return limitRequests(rule.key, id, rule.max, rule.windowSec);
 }

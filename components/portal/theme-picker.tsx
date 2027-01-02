@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { THEME_COOKIE } from "@/lib/cookies";
 import type { ThemeChoice } from "@/lib/theme-script";
-import { ChoiceChips } from "./profile-forms";
+import { ChoiceChips } from "@/components/ui/choice-chips";
 
 const EVENT = "theme-change";
 const read = (): ThemeChoice => (document.cookie.match(/(?:^|; )theme=(light|dark)/)?.[1] as ThemeChoice | undefined) ?? "system";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BellIcon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
-import { initials } from "@/lib/utils";
+import { getInitials } from "@/lib/format";
 import { TopTabs } from "./top-tabs";
 import { candidatePath } from "@/lib/site";
 
@@ -20,7 +20,7 @@ export function AppBar({ name, credits, unread }: { name: string; credits: numbe
           {unread > 0 && <span aria-hidden="true" className="absolute right-2.5 top-2.5 size-2.5 rounded-full border-2 border-card bg-accent" />}
         </Link>
         <Link href={candidatePath("/settings")} aria-label="Your account" className="grid size-11 place-items-center rounded-full bg-ink text-[15px] font-extrabold text-on-ink hover:bg-ink-raised">
-          <span aria-hidden="true">{initials(name)}</span>
+          <span aria-hidden="true">{getInitials(name)}</span>
         </Link>
       </div>
     </header>

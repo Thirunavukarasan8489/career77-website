@@ -7,18 +7,18 @@ import { Report } from "@/modules/report/report.model";
 import { Resume } from "@/modules/resume/resume.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
 import { Candidate } from "@/modules/candidate/candidate.model";
-import { pdfExport } from "@/jobs/pdf-export.job";
-import { recordConsent } from "@/modules/candidate/consent";
+import { makeResumePdf } from "@/jobs/make-resume-pdf.job";
+import { recordConsent } from "@/modules/candidate/candidate-consent";
 import { deleteAccount, exportData } from "@/modules/candidate/candidate.controller";
 import { getBalance, grant } from "@/modules/credit/credit.controller";
 import { getReport } from "@/modules/report/report.controller";
-import { answerTurn, closeAbandoned, continueInterview, controlInterview, createInterview, endInterview, getInterview } from "@/modules/interview/interview.controller";
-import { getPayment, receiptUrl } from "@/modules/payment/payment.controller";
-import { answerMissing, confirmUpload, createUpload, decideSuggestion, getPdf, getResumeStatus, getVersion, latestReady, listVersions, requestPdf } from "@/modules/resume/resume.controller";
+import { answerTurn, closeAbandonedInterviews, continueInterview, controlInterview, createInterview, endInterview, getInterview } from "@/modules/interview/interview.controller";
+import { getPayment, getReceiptUrl } from "@/modules/payment/payment.controller";
+import { answerMissing, confirmUpload, createUpload, decideSuggestion, getPdf, getResumeStatus, getVersion, findLatestResume, listVersions, requestPdf } from "@/modules/resume/resume.controller";
 import { addWeakSkills, completeLesson, getRoadmap, submitQuiz } from "@/modules/roadmap/roadmap.controller";
 import { getSkillProgress } from "@/modules/skill/skill.controller";
-import { writeLocal } from "@/utils/storage";
-import { getTraining } from "@/modules/training/training.controller";
+import { saveLocalFile } from "@/utils/storage";
+import { getTrainingModule } from "@/modules/training/training.controller";
 import { code, makeCandidate, status, withDatabase } from "./helpers";
 
 withDatabase();
@@ -43,7 +43,7 @@ function makePdf(lines = LINES): Promise<Buffer> {
 async function upload(candidateId: string, file: Buffer) {
   const { resumeId } = await createUpload(candidateId, { fileName: "cv.pdf", contentType: "application/pdf", size: file.length });
   const doc = await Resume.findById(resumeId).lean();
-  await writeLocal(doc!.storageKey, file);
+  await saveLocalFile(doc!.storageKey, file);
   await confirmUpload(candidateId, resumeId, "first");
   return resumeId;
 }
@@ -116,7 +116,7 @@ describe("files that are left behind", () => {
     const { id, v } = await exported();
     await decideSuggestion(id, v.id, v.suggestions[0]!.id, { action: "accept" });
     await ResumeVersion.updateOne({ _id: v.id }, { $set: { pdf: { status: "processing", key: `exports/${id}/running.pdf` } } });
-    const job = pdfExport({ versionId: v.id });
+    const job = makeResumePdf({ versionId: v.id });
     await vi.waitFor(async () => expect(await stored("exports", id)).toHaveLength(1), { timeout: 10_000, interval: 1 }).catch(() => undefined);
     await deleteAccount(id);
     await job;
@@ -124,9 +124,9 @@ describe("files that are left behind", () => {
   });
   it("removes every file with the account, also ones the database no longer knows", async () => {
     const { id } = await exported();
-    await writeLocal(`exports/${id}/forgotten.pdf`, Buffer.from("old"));
-    await writeLocal(`resumes/${id}/forgotten.pdf`, Buffer.from("old"));
-    await writeLocal(`invoices/${id}/receipt.pdf`, Buffer.from("kept"));
+    await saveLocalFile(`exports/${id}/forgotten.pdf`, Buffer.from("old"));
+    await saveLocalFile(`resumes/${id}/forgotten.pdf`, Buffer.from("old"));
+    await saveLocalFile(`invoices/${id}/receipt.pdf`, Buffer.from("kept"));
     await deleteAccount(id);
     expect(await stored("exports", id)).toHaveLength(0);
     expect(await stored("resumes", id)).toHaveLength(0);
@@ -182,7 +182,7 @@ describe("interview", () => {
     expect(await endInterview(id, iv)).toEqual({ status: "cancelled" });
     expect(await getBalance(id)).toBe(100);
     const { id: open } = await createInterview(id, input, "key-4");
-    await closeAbandoned(new Date(Date.now() + 31 * 60_000));
+    await closeAbandonedInterviews(new Date(Date.now() + 31 * 60_000));
     expect((await getInterview(id, open)).status).toBe("cancelled");
     expect(await getBalance(id)).toBe(100);
   });
@@ -204,7 +204,7 @@ describe("other people's data", () => {
     const a = await person();
     const b = await person();
     await settled(a.id, await upload(a.id, await makePdf()));
-    const version = String((await latestReady(a.id))!._id);
+    const version = String((await findLatestResume(a.id))!._id);
     const resume = String((await Resume.findOne({ candidateId: a.id }).lean())!._id);
     const { id: iv } = await createInterview(a.id, { role: "Data Analyst", level: "mid", mode: "text", type: "hr" }, "key-7");
     const report = await Report.create({ candidateId: a.id, interviewId: iv, role: "x", mode: "text", type: "hr", durationMin: 1, overall: 5, headline: "x", rounds: [], items: [], metrics: { wpm: null, words: 0, fillers: 0, topFiller: null, topFillerCount: 0 }, skills: [] });
@@ -214,7 +214,7 @@ describe("other people's data", () => {
     const tries = [
       getResumeStatus(b.id, resume), confirmUpload(b.id, resume, "x"), decideSuggestion(b.id, version, "x", { action: "accept" }), answerMissing(b.id, version, "x", "hello"),
       requestPdf(b.id, version), getPdf(b.id, version), getInterview(b.id, iv), answerTurn(b.id, iv, { turnId, answer: "hi", spoken: false }), endInterview(b.id, iv), controlInterview(b.id, iv, "pause"),
-      getReport(b.id, String(report._id)), addWeakSkills(b.id, String(report._id)), getPayment(b.id, "mine"), receiptUrl(b.id, "mine"), getReport(b.id, "not-an-id"),
+      getReport(b.id, String(report._id)), addWeakSkills(b.id, String(report._id)), getPayment(b.id, "mine"), getReceiptUrl(b.id, "mine"), getReport(b.id, "not-an-id"),
     ];
     expect(await Promise.all(tries.map(status))).toEqual(tries.map(() => 404));
     expect(await getVersion(b.id, version)).toBeNull();
@@ -225,7 +225,7 @@ describe("other people's data", () => {
 describe("training", () => {
   it("completes a module only with every lesson and every answer right", async () => {
     const { id } = await makeCandidate();
-    const t = (await getTraining("error-handling"))!;
+    const t = (await getTrainingModule("error-handling"))!;
     const right = t.quiz.map((q) => q.answer);
     expect((await submitQuiz(id, t.slug, right)).correct).toBe(t.quiz.length);
     expect((await getRoadmap(id))[0]?.complete).toBe(false);

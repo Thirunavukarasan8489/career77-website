@@ -4,14 +4,14 @@ import { safeNext } from "@/lib/site";
 import { clearAuthCookies, rotateSession, setAuthCookies, siteUrl } from "@/modules/auth/session";
 import { readRefreshToken } from "@/modules/auth/tokens";
 import { AppError } from "@/utils/errors";
-import { limitBy } from "@/middleware/rate-limit";
-import { route } from "@/middleware/request-wrapper";
+import { limitRequests } from "@/middleware/rate-limit";
+import { apiRoute } from "@/middleware/api-route";
 
 async function rotate(req: NextRequest) {
   const token = req.cookies.get(REFRESH_COOKIE)?.value;
   const parsed = readRefreshToken(token);
   if (!parsed) return null;
-  await limitBy("refresh", parsed.sessionId, 30, 3600);
+  await limitRequests("refresh", parsed.sessionId, 30, 3600);
   return rotateSession(token);
 }
 
@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
   return res;
 }
 
-export const POST = route({ auth: "none" }, async ({ req }) => {
+export const POST = apiRoute({ auth: "none" }, async ({ req }) => {
   const tokens = await rotate(req);
   if (!tokens) {
     const res = NextResponse.json({ error: { code: "UNAUTHENTICATED", message: "Please sign in again." } }, { status: 401 });

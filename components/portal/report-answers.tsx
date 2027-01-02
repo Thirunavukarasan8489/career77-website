@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import type { ReportView } from "@/modules/report/report.controller";
 
 export function ReportAnswers({ items, voice }: { items: ReportView["items"]; voice: boolean }) {

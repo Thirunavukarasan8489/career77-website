@@ -44,9 +44,9 @@ afterAll(() => {
 
 describe("S3", () => {
   it("uses one connection for calls that follow each other", async () => {
-    const { objectSize } = await import("@/utils/storage");
+    const { getFileSize } = await import("@/utils/storage");
     connections = 0;
-    for (let i = 0; i < 5; i++) expect(await objectSize("exports/a/1.pdf")).toBe(5);
+    for (let i = 0; i < 5; i++) expect(await getFileSize("exports/a/1.pdf")).toBe(5);
     expect(connections).toBe(1);
   }, 30_000);
 

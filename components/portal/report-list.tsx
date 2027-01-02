@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { shortDate } from "@/lib/utils";
+import { formatShortDate } from "@/lib/format";
 import type { ReportRow } from "@/modules/report/report.controller";
 import { candidatePath } from "@/lib/site";
 
@@ -12,7 +12,7 @@ export function ReportList({ rows }: { rows: ReportRow[] }) {
             <span className="title text-[34px] leading-10 text-primary">{r.overall.toFixed(1)}</span>
             <span>
               <span className="block text-[16px] font-semibold leading-6 text-text">{r.type === "hr" ? "HR round practice" : r.role} · {r.mode === "voice" ? "Voice" : "Text"}</span>
-              <span className="block text-[13px] leading-6 text-text-var">{shortDate(r.at)} · {r.rounds} round{r.rounds === 1 ? "" : "s"} · {r.minutes} min</span>
+              <span className="block text-[13px] leading-6 text-text-var">{formatShortDate(r.at)} · {r.rounds} round{r.rounds === 1 ? "" : "s"} · {r.minutes} min</span>
             </span>
             <span className="col-span-2 w-fit rounded-chip border-[1.5px] border-outline px-3 py-1.5 text-[13px] font-semibold leading-5 text-text-soft sm:col-span-1">{r.tag}</span>
           </Link>

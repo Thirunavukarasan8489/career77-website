@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
-import { buildCsp } from "@/lib/csp";
+import { buildCsp } from "@/lib/security-policy";
 import { isProduction } from "@/config/env";
 import { candidatePath, isCandidatePath } from "@/lib/site";
 import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";

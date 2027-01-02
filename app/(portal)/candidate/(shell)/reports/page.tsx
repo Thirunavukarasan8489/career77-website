@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { PageHead } from "@/components/portal/page-head";
 import { ReportList } from "@/components/portal/report-list";
-import { EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { candidatePath, SCORE_NOTE } from "@/lib/site";

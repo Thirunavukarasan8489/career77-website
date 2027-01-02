@@ -1,8 +1,8 @@
 import "server-only";
 import { z } from "zod";
 import type { ResumeContent } from "./resume-version.model";
-import { runJson } from "@/modules/ai/ai-client";
-import { appearsIn } from "@/modules/ai/fact-guard";
+import { askForJson } from "@/modules/ai/ai-client";
+import { appearsIn } from "@/modules/ai/check-facts";
 import { RESUME_PARSE } from "@/modules/ai/prompts";
 
 const parsedSchema = z.object({
@@ -84,6 +84,6 @@ export function keepOnlyCopied(c: ResumeContent, text: string): ResumeContent {
 }
 
 export async function parseResume(text: string): Promise<ResumeContent> {
-  const { output } = await runJson({ prompt: RESUME_PARSE, tier: "fast", data: { resumeText: text }, schema: parsedSchema, effort: "low", sample: () => parseByHeadings(text) });
+  const { output } = await askForJson({ prompt: RESUME_PARSE, tier: "fast", data: { resumeText: text }, schema: parsedSchema, effort: "low", sample: () => parseByHeadings(text) });
   return keepOnlyCopied(output, text);
 }

@@ -8,14 +8,14 @@ Start here. This guide says what is built, what has to change so that the admin 
 |---|---|
 | What do I do next? | This guide, "The steps" |
 | Which fields and values does a collection have? | `docs/shared-data-contract.md` in the repo `career77-admin`. Called "the contract" here |
-| What should a screen look like? | `docs/desktop-view`, `docs/mobile-view` and `career77-web-dev-spec.md` |
+| What should a screen look like? | `docs/desktop-view`, `docs/mobile-view` and `docs/career77-web-dev-spec.md` |
 | How do I run it? | `README.md` |
 
 If they disagree: the contract wins for data, this guide for addresses and order of work, and the spec for design.
 
 ## The product
 
-Two repos, two apps, one MongoDB database and one Redis. The candidate portal is part of this app and has no repo of its own.
+Two repos, two apps, one MongoDB database. No Redis: jobs, codes and request limits are in MongoDB too. The candidate portal is part of this app and has no repo of its own.
 
 | Part | Address | Repo |
 |---|---|---|
@@ -52,7 +52,7 @@ Who does what:
 | Email texts, maintenance, AI settings from the admin panel | Missing | Everything |
 | Voice interview | Off | Stays off until the client approves the voice gateway |
 
-Keep these parts as they are. They are right and the steps don't touch them: the `__Host-` cookies, the check for invented resume facts, the interview rules in `modules/interview/interview-engine.ts`, the webhook signature check, and `op()` for query operators.
+Keep these parts as they are. They are right and the steps don't touch them: the `__Host-` cookies, the check for invented resume facts, the interview rules in `modules/interview/interview-rules.ts`, the webhook signature check, and `op()` for query operators.
 
 ## The steps
 
@@ -111,7 +111,7 @@ Fixed later, in the step that rewrites the area:
 | After a failed start, the same request key can give an interview without credits | 3 |
 | The later payment check takes the oldest 100 open orders, so abandoned ones can push out a paid one | 4 |
 | A payment with a wrong amount is only logged | 4 |
-| If Redis fails right after a save, a receipt, resume or report stays "in progress" for ever | 4, 5 |
+| If the server stops right after a save, before the job is saved, a receipt, resume or report stays "in progress" for ever. Save both in one transaction | 3, 4, 5 |
 | Each interview answer loads the interview three times, and repeated requests can start several AI calls | 5 |
 | Each training page loads all lessons | 5 |
 | A resume that is being read while its account is deleted is saved afterwards. An upload address also works for 5 more minutes | 7 |
@@ -124,7 +124,7 @@ Fixed later, in the step that rewrites the area:
 
 ### B. Clean folders, no `server/`
 
-Move the backend code into the folders named in `CLAUDE.md`, with `git mv` and without changing what it does. Then delete `server/` and `db/`, and the old code that is commented out. Update imports, `scripts/bundle.mjs`, `eslint.config.mjs`, `Dockerfile`, CI, README and the file names in this guide.
+Move the backend code into the folders named in `CLAUDE.md`, with `git mv` and without changing what it does. Then delete `server/` and `db/`, and the old code that is commented out. Update imports, `scripts/build-worker.mjs`, `eslint.config.mjs`, `Dockerfile`, CI, README and the file names in this guide.
 
 Server Actions become Route Handlers in the step that changes their area: candidate (2), plans (3), resume, roadmap and training (5), notifications and contact (7).
 
@@ -189,6 +189,8 @@ Limits for sign-in:
 
 ### 3. Plans and credits
 
+The plan for this step is in `docs/step-3-plan.md`.
+
 The admin panel is the only place where plans and prices are made. This app only reads them.
 
 | Now | Becomes |
@@ -215,7 +217,7 @@ The admin panel is the only place where plans and prices are made. This app only
 - **Remove** `renewDue` and `reverseExpired` from the maintenance job. The admin worker ends plans and returns held credits. If both apps did it, they would work against each other.
 - **Remove** the sample prices, `plan.voice` and the button "Stop after this month". Nothing renews by itself, so there is nothing to stop.
 - `npm run db:seed` adds only training modules. Plans and costs come from `npm run seed` in `career77-admin`.
-- The pricing page reads the prices again every few minutes (`cacheLife("minutes")`). The admin panel doesn't call `/api/revalidate`, so that route and `REVALIDATE_SECRET` can go.
+- The pricing page reads the prices again every few minutes (`cacheLife("minutes")`). Done, and `/api/revalidate` is gone.
 
 **Done when** for each candidate the balance, the sum of the ledger and the sum of the batches are equal, also after two requests at once.
 
@@ -231,7 +233,7 @@ The admin panel is the only place where plans and prices are made. This app only
 | Receipt PDF | A row in `invoices` with the tax amounts, and the PDF |
 | One `subscriptions` row that is overwritten | A new row for each purchase. The old one ends with `endedAt` |
 
-- **Paid** is set by a webhook with a valid signature, or by the answer when this server asks Cashfree. Never by the redirect of the browser. Compare amount and currency, as `markPaid` does today.
+- **Paid** is set by a webhook with a valid signature, or by the answer when this server asks Cashfree. Never by the redirect of the browser. Compare amount and currency, as `markOrderPaid` does today.
 - **One transaction** sets the order to `paid` with `verificationStatus: verified` and `paidAt`, saves the subscription, gives the credits, adds the invoice, updates `currentPlanKey` and marks the coupon as used. Only the PDF and the email come after it.
 - Send the expiry time (`payments.orderExpiresInMinutes`) to Cashfree with the order. After `markFailedAfterMinutes`, ask Cashfree and close the order.
 - **Yearly plans** are new: the candidate chooses monthly or yearly. Give the first month of credits and set `nextCreditGrantAt`. The admin worker gives the later months.
@@ -252,7 +254,7 @@ The admin panel is the only place where plans and prices are made. This app only
 | Text only in `resumeVersions` | Also in `resumeText`, for admins who may read it. Load it only when needed |
 | Score only in `resumeVersions` | Also in `learningScore` |
 
-Until the upload is finished, keep its file key, size and candidate in Redis, and save the `resumes` row only then. An unfinished upload never appears in the admin panel. The file key always comes from the server, never from the browser. `resumeVersions` stays as a collection of this app.
+Until the upload is finished, keep its file key, size and candidate in `temporaryValues`, and save the `resumes` row only then. An unfinished upload never appears in the admin panel. The file key always comes from the server, never from the browser. `resumeVersions` stays as a collection of this app.
 
 **Interviews:** `interviews` becomes `mockInterviews`.
 
@@ -334,7 +336,7 @@ Look for the candidate's status, not for the status of the request. The admin wo
 1. Search for the old names. `users`, `plans`, `payments`, `webhookEvents`, `creditLedger`, `interviews`, `consents` and `auditLogs` must not be a collection of this app any more.
 2. Set `autoIndex: false` also in development. `db:indexes` creates only the indexes of this app's own collections: `sessions`, `resumeVersions`, `reports`, `roadmaps`, `notifications`, `trainingModules`, `idempotencyKeys`, `contactMessages` and `candidateActivityLogs`.
 3. Use a new, empty MongoDB replica set and put the same `MONGODB_URI` into both apps. Remove the check `ADMIN_DATABASE` in the environment file, which refuses the admin's database until now.
-   Put the same `REDIS_URL` into both apps as well, once the admin uses Redis. Each app then needs its own beginning for its key and queue names, so that they don't mix.
+   Both apps keep their jobs in this database, each in its own collection: `portalJobs` here, `backgroundJobs` in the admin. Neither runs the jobs of the other.
 4. Run `npm run seed` in `career77-admin`, then `npm run db:indexes` and `npm run db:seed` here.
 5. In the admin panel, publish a plan, a role and the credit costs. Turn on the AI features.
 6. Go through this list with both apps open:
@@ -374,8 +376,8 @@ Also fix: the portal's error page (`app/(portal)/candidate/(shell)/error.tsx`) p
 
 - `SITE_URL` and `NEXT_PUBLIC_SITE_URL` are `https://career77.in`. `www.career77.in` leads there.
 - `LIVE_HOSTS` in `config/env.ts` still names the Vercel address. Enter `career77.in` and `www.career77.in`, without `https://`, so demo mode can never run there.
-- A demo host needs its own four secrets and its own database with invented data, never the real one.
-- The worker (`npm run worker`) needs a server that runs all the time, and Redis. Vercel doesn't run it.
+- A demo host needs its own three secrets and its own database with invented data, never the real one.
+- The worker (`npm run worker`) needs a server that runs all the time. Vercel doesn't run it.
 - Secrets are new and different from those of the admin panel.
 - Never set `Domain=.career77.in` on a cookie. The admin panel is on the same domain and must not receive it.
 - The database user of this app can't read or write the collections that only the admin panel uses. The contract lists them.
@@ -417,3 +419,4 @@ Ask before the step that needs the answer.
 | Section 4.3: admins edit templates, questions, training and website content | The client removed this. These texts stay in `content/` |
 | Section 5: portal addresses such as `/dashboard` | `/candidate/dashboard` |
 | Section 9.5: one credit ledger collection | Three collections, see step 3 |
+| Redis and BullMQ for jobs, codes, limits and cached balances | MongoDB: `portalJobs` and `temporaryValues`. The admin panel works the same way |

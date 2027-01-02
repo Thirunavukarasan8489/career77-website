@@ -15,7 +15,7 @@ import { recordActivity } from "@/modules/activity-log/activity-log.controller";
 import { revokeAllSessions } from "@/modules/auth/session";
 import { reverse } from "@/modules/credit/credit.controller";
 import { deleteFolder } from "@/utils/storage";
-import { recordConsent } from "./consent";
+import { recordConsent } from "./candidate-consent";
 import type { AccountType, Level, onboardingSchema, profileSchema } from "./candidate.schema";
 
 type Owner = Pick<CandidateDoc, "_id" | "email" | "phone">;

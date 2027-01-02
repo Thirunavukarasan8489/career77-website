@@ -2,11 +2,11 @@
 
 import { useRouter } from "next/navigation";
 import { useRef, useState, type DragEvent } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { UploadIcon } from "@/components/ui/icons";
 import { api, errorText } from "@/lib/api-client";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { WaitForResume } from "./wait-for-resume";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";

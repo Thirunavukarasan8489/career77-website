@@ -12,10 +12,10 @@ export async function listNotifications(candidateId: string, limit = 50): Promis
   return rows.map((n) => ({ id: String(n._id), text: n.text, href: n.href, read: Boolean(n.readAt), at: n.createdAt.toISOString() }));
 }
 
-export async function unreadCount(candidateId: string): Promise<number> {
+export async function countUnreadNotifications(candidateId: string): Promise<number> {
   return Notification.countDocuments({ candidateId, readAt: null });
 }
 
-export async function markAllRead(candidateId: string): Promise<void> {
+export async function markAllNotificationsRead(candidateId: string): Promise<void> {
   await Notification.updateMany({ candidateId, readAt: null }, { $set: { readAt: new Date() } });
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { ModuleCard } from "@/components/portal/module-card";
 import { PageHead } from "@/components/portal/page-head";
-import { EmptyState } from "@/components/ui/bits";
+import { EmptyState } from "@/components/ui/empty-state";
 import { ButtonLink } from "@/components/ui/button";
 import { requirePage } from "@/modules/auth/session";
 import { getRoadmap } from "@/modules/roadmap/roadmap.controller";

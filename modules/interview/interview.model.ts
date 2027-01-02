@@ -2,8 +2,7 @@ import "server-only";
 import { Schema } from "mongoose";
 import { defineModel, ObjectId, type Id } from "@/utils/define-model";
 
-export const ROUND_KEYS = ["introduction", "resume", "technical", "problem", "behavioural", "final"] as const;
-export type RoundKey = (typeof ROUND_KEYS)[number];
+export type RoundKey = "introduction" | "resume" | "technical" | "problem" | "behavioural" | "final";
 export interface Turn {
   id: string;
   round: RoundKey;

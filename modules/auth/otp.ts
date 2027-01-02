@@ -1,13 +1,13 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { kv } from "@/config/redis";
 import { env } from "@/config/env";
-import { limitBy } from "@/middleware/rate-limit";
+import { limitRequests } from "@/middleware/rate-limit";
 import { AppError } from "@/utils/errors";
 import { hmac, randomToken, safeEqual, sha256 } from "@/utils/ids";
+import { addToCount, deleteValues, getSecondsLeft, getValue, saveValue, saveValueOnce, takeValue } from "@/utils/temporary-values";
 import type { Identifier } from "./auth.schema";
 
-export const CODE_TTL_SEC = 5 * 60;
+const CODE_TTL_SEC = 5 * 60;
 export const RESEND_COOLDOWN_SEC = 60;
 const CHALLENGE_TTL_SEC = 30 * 60;
 const MAX_ATTEMPTS = 5;
@@ -31,13 +31,13 @@ export const isKnownDevice = (value: string, mark: string | undefined) => Boolea
 
 export async function createChallenge(c: Challenge): Promise<string> {
   const id = randomToken(24);
-  await kv().set(challengeKey(id), JSON.stringify(c), CHALLENGE_TTL_SEC);
+  await saveValue(challengeKey(id), JSON.stringify(c), CHALLENGE_TTL_SEC);
   return id;
 }
 
 export async function getChallenge(id: string | undefined): Promise<Challenge | null> {
   if (!id || !/^[\w-]{32}$/.test(id)) return null;
-  const raw = await kv().get(challengeKey(id));
+  const raw = await getValue(challengeKey(id));
   return raw ? (JSON.parse(raw) as Challenge) : null;
 }
 
@@ -47,47 +47,47 @@ export async function getChallenge(id: string | undefined): Promise<Challenge | 
  */
 export async function limitCodes(c: Challenge, address: string): Promise<void> {
   const place = c.isKnownDevice ? "known" : address;
-  if (!(await kv().setNx(waitKey(c.value, place), "1", RESEND_COOLDOWN_SEC))) {
-    const left = Math.max(1, await kv().ttl(waitKey(c.value, place)));
+  if (!(await saveValueOnce(waitKey(c.value, place), "1", RESEND_COOLDOWN_SEC))) {
+    const left = Math.max(1, await getSecondsLeft(waitKey(c.value, place)));
     throw new AppError(429, "OTP_COOLDOWN", `Please wait ${left} seconds before asking for another code.`, left);
   }
-  await limitBy("otp-place", `${c.value}|${place}`, MAX_CODES_FROM_ONE_PLACE, DAY_SEC);
-  if (!c.isKnownDevice) await limitBy("otp-to", c.value, MAX_CODES_FOR_ONE_EMAIL, DAY_SEC);
+  await limitRequests("otp-place", `${c.value}|${place}`, MAX_CODES_FROM_ONE_PLACE, DAY_SEC);
+  if (!c.isKnownDevice) await limitRequests("otp-to", c.value, MAX_CODES_FOR_ONE_EMAIL, DAY_SEC);
 }
 
 /** If sending failed, let the candidate ask again straight away. */
-export const clearWait = (c: Challenge, address: string) => kv().del(waitKey(c.value, c.isKnownDevice ? "known" : address));
+export const clearCodeWait = (c: Challenge, address: string) => deleteValues(waitKey(c.value, c.isKnownDevice ? "known" : address));
 
 /** Makes a new code for a challenge. The code is returned once for sending and stored only as an HMAC. */
-export async function issueCode(id: string): Promise<string> {
+export async function createCode(id: string): Promise<string> {
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
-  await kv().set(codeKey(id), hmac(env.OTP_PEPPER, `${id}:${code}`), CODE_TTL_SEC);
-  await kv().del(triesKey(id));
+  await saveValue(codeKey(id), hmac(env.OTP_PEPPER, `${id}:${code}`), CODE_TTL_SEC);
+  await deleteValues(triesKey(id));
   return code;
 }
 
 /** Wrong codes end only this code, never the sign-in of the email, because anyone can type someone else's email. */
 export async function checkCode(id: string, code: string): Promise<void> {
-  const stored = await kv().get(codeKey(id));
+  const stored = await getValue(codeKey(id));
   if (!stored) throw new AppError(400, "OTP_EXPIRED", "That code no longer works. Ask for a new one.");
   // Count the try before comparing, so parallel guesses cannot get past the limit.
-  const { count } = await kv().hit(triesKey(id), CODE_TTL_SEC);
+  const { count } = await addToCount(triesKey(id), CODE_TTL_SEC);
 
   const ok = count <= MAX_ATTEMPTS && safeEqual(stored, hmac(env.OTP_PEPPER, `${id}:${code}`));
-  // take() makes the code single-use even when two correct requests arrive together.
-  if (ok && (await kv().take(codeKey(id)))) {
-    await kv().del(triesKey(id), challengeKey(id));
+  // takeValue() makes the code single-use even when two correct requests arrive together.
+  if (ok && (await takeValue(codeKey(id)))) {
+    await deleteValues(triesKey(id), challengeKey(id));
     return;
   }
   if (count >= MAX_ATTEMPTS) {
-    await kv().del(codeKey(id));
+    await deleteValues(codeKey(id));
     throw new AppError(429, "OTP_LOCKED", "Too many wrong codes. Please ask for a new one.");
   }
   const left = MAX_ATTEMPTS - count;
   throw new AppError(400, "OTP_WRONG", `That code isn't right. You have ${left} ${left === 1 ? "try" : "tries"} left.`);
 }
 
-export function maskIdentifier(i: Identifier): string {
+export function maskContact(i: Identifier): string {
   if (i.channel === "sms") return `+91 ${i.value.slice(3, 5)}••• ••${i.value.slice(-3)}`;
   const [user = "", domain = ""] = i.value.split("@");
   return `${user.slice(0, 2)}•••@${domain}`;

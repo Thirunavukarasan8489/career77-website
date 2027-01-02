@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { SectionKey } from "@/modules/resume/resume-version.model";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import type { ResumeView } from "@/modules/resume/resume.controller";
 
 export const SECTION_LABEL: Record<SectionKey, string> = { summary: "Summary", experience: "Experience", projects: "Projects", skills: "Skills", education: "Education" };

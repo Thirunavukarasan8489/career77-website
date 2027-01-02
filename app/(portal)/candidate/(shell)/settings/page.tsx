@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { PageHead } from "@/components/portal/page-head";
-import { ConsentToggles, DeleteAccount, ProfileForm, SignOutButtons } from "@/components/portal/profile-forms";
+import { DeleteAccount, SignOutButtons } from "@/components/portal/account-actions";
+import { ConsentSwitches } from "@/components/portal/consent-switches";
+import { ProfileForm } from "@/components/portal/profile-forms";
 import { ThemePicker } from "@/components/portal/theme-picker";
 import { buttonClass } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { requirePage } from "@/modules/auth/session";
-import { getConsents } from "@/modules/candidate/consent";
+import { getConsents } from "@/modules/candidate/candidate-consent";
 import { toProfile } from "@/modules/candidate/candidate.controller";
 import { ROLES } from "@/modules/skill/target-roles";
 
@@ -22,7 +24,7 @@ export default async function SettingsPage() {
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <Card as="section" className="rounded-hero p-7"><h2 className={h2}>Your profile</h2><ProfileForm profile={profile} roles={ROLES.map((r) => r.name)} /></Card>
         <div className="grid gap-4">
-          <Card as="section" className="rounded-hero p-7"><h2 className={h2}>Your consent choices</h2><ConsentToggles ai={consents.ai} voice={consents.voice} /></Card>
+          <Card as="section" className="rounded-hero p-7"><h2 className={h2}>Your consent choices</h2><ConsentSwitches ai={consents.ai} voice={consents.voice} /></Card>
           <Card as="section" className="rounded-hero p-7"><h2 className={h2}>Appearance</h2><ThemePicker /></Card>
           <Card as="section" className="rounded-hero p-7"><h2 className={h2}>Sessions</h2><SignOutButtons /></Card>
         </div>

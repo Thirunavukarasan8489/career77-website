@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { TextField, Toggle } from "@/components/ui/field";
 import { clientEnv } from "@/lib/env.client";
 import { useApiForm } from "@/lib/use-api-form";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { sendOtpSchema } from "@/modules/auth/auth.schema";
 import { AI_CONSENT_HINT, VOICE_CONSENT_HINT } from "./consent-hints";
 import { Turnstile } from "./turnstile";

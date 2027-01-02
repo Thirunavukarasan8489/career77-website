@@ -16,7 +16,7 @@ const connect = (uri: string) =>
     autoIndex: !isProduction, // production indexes come from config/database-indexes.ts at deploy
   });
 
-export async function connectMongo(): Promise<typeof mongoose> {
+export async function connectDatabase(): Promise<typeof mongoose> {
   const uri = env.MONGODB_URI;
   if (cached.uri !== uri) {
     // `next dev` reads a changed .env without a restart. The open connection would stay on the old database.
@@ -46,7 +46,7 @@ async function canTransact(): Promise<boolean> {
  * A plain local mongod still works in development, but without the all-or-nothing guarantee.
  */
 export async function withTransaction<T>(fn: (session: ClientSession | undefined) => Promise<T>): Promise<T> {
-  await connectMongo();
+  await connectDatabase();
   if (!(await canTransact())) {
     if (isProduction) throw new Error("MongoDB must be a replica set: credits and payments need transactions.");
     return fn(undefined);

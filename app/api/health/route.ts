@@ -1,15 +1,14 @@
 import { connection } from "next/server";
-import { connectMongo } from "@/config/database";
-import { kv } from "@/config/redis";
+import { connectDatabase } from "@/config/database";
 
 const KEEP_MS = 5000;
 let last: { at: number; isUp: Promise<boolean> } | undefined;
 
 async function check(): Promise<boolean> {
   try {
-    const m = await connectMongo();
-    const [, redis] = await Promise.all([m.connection.db?.admin().ping(), kv().ping()]);
-    return redis;
+    const m = await connectDatabase();
+    await m.connection.db?.admin().ping();
+    return true;
   } catch {
     return false;
   }

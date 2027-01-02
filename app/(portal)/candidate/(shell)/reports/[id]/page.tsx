@@ -4,7 +4,8 @@ import { AddWeakSkills } from "@/components/portal/add-weak-skills";
 import { SampleNote } from "@/components/portal/page-head";
 import { ReportAnswers } from "@/components/portal/report-answers";
 import { Card } from "@/components/ui/card";
-import { cn, shortDate } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { formatShortDate } from "@/lib/format";
 import { requirePage } from "@/modules/auth/session";
 import { getReport } from "@/modules/report/report.controller";
 import { AppError } from "@/utils/errors";
@@ -31,7 +32,7 @@ export default async function ReportPage({ params }: PageProps<"/candidate/repor
             <p className="mt-3 whitespace-nowrap text-[14px] leading-5 text-text-var">out of 10 · learning indicator</p>
           </div>
           <div>
-            <p className="text-[15px] leading-6 text-text-var">{r.role} · {r.mode === "voice" ? "Voice" : "Text"} · {shortDate(r.at)} · {r.minutes} min</p>
+            <p className="text-[15px] leading-6 text-text-var">{r.role} · {r.mode === "voice" ? "Voice" : "Text"} · {formatShortDate(r.at)} · {r.minutes} min</p>
             <h1 className="display mt-2.5 text-[clamp(31px,3.1vw,45px)] leading-[0.97]">{r.headline}</h1>
             <p className="mt-3 text-[14px] leading-5 text-text-var">Scores show where to practise. They don’t predict hiring outcomes.</p>
           </div>

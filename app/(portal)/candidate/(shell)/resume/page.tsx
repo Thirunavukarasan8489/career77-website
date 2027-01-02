@@ -3,17 +3,17 @@ import { PageHead } from "@/components/portal/page-head";
 import { ResumeScreen } from "@/components/resume/resume-screen";
 import { UploadResume } from "@/components/resume/upload-resume";
 import { WaitForResume } from "@/components/resume/wait-for-resume";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { env } from "@/config/env";
 import { requirePage } from "@/modules/auth/session";
-import { getVersion, latestReady, pendingUpload } from "@/modules/resume/resume.controller";
+import { getVersion, findLatestResume, findRunningUpload } from "@/modules/resume/resume.controller";
 import { findCost } from "@/modules/subscription/plans";
 
 export const metadata: Metadata = { title: "Resume Guide" };
 
 export default async function ResumePage() {
   const { candidateId } = await requirePage();
-  const [pending, latest, cost] = await Promise.all([pendingUpload(candidateId), latestReady(candidateId), findCost("resume_analysis")]);
+  const [pending, latest, cost] = await Promise.all([findRunningUpload(candidateId), findLatestResume(candidateId), findCost("resume_analysis")]);
   if (pending?.status !== "processing" && latest) {
     const resume = await getVersion(candidateId, String(latest._id));
     if (resume) return <ResumeScreen candidateId={candidateId} resume={resume} />;

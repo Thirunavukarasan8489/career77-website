@@ -15,11 +15,11 @@ import { ACCESS_COOKIE, CSRF_COOKIE, REFRESH_COOKIE } from "@/lib/cookies";
 import { newCsrfToken } from "@/middleware/csrf";
 import { CandidateActivityLog } from "@/modules/activity-log/activity-log.model";
 import { verifyOtp } from "@/modules/auth/auth.controller";
-import { createChallenge, issueCode, type Challenge } from "@/modules/auth/otp";
+import { createChallenge, createCode, type Challenge } from "@/modules/auth/otp";
 import { createSession } from "@/modules/auth/session";
 import { CandidateConsent } from "@/modules/candidate/candidate-consent.model";
 import { Candidate, type CandidateStatus } from "@/modules/candidate/candidate.model";
-import { getConsents, recordConsent } from "@/modules/candidate/consent";
+import { getConsents, recordConsent } from "@/modules/candidate/candidate-consent";
 import { getBalance, grant } from "@/modules/credit/credit.controller";
 import { CreditLedger } from "@/modules/credit/credit-ledger.model";
 import { createInterview, findRunningInterview, getInterview } from "@/modules/interview/interview.controller";
@@ -35,7 +35,7 @@ afterEach(() => void vi.restoreAllMocks());
 const signUp = (email: string, over: Partial<Challenge> = {}): Challenge => ({ channel: "email", value: email, mode: "signup", name: "Asha Rao", aiConsent: false, voiceConsent: false, ...over });
 async function verify(c: Challenge) {
   const id = await createChallenge(c);
-  return verifyOtp(id, await issueCode(id), "test");
+  return verifyOtp(id, await createCode(id), "test");
 }
 
 type Handler = (req: NextRequest, context: { params: Promise<Record<string, string>> }) => Promise<Response>;

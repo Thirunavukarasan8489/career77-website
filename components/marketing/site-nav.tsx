@@ -7,7 +7,7 @@ import { buttonClass } from "@/components/ui/button";
 import { CloseIcon, MenuIcon } from "@/components/ui/icons";
 import { Logo } from "@/components/ui/logo";
 import { NAV_LINKS } from "@/lib/site";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 
 export function SiteNav() {
   const pathname = usePathname();

@@ -6,15 +6,14 @@ import { buildSearchWords, Candidate, type CandidateDoc } from "@/modules/candid
 import { clientEnv } from "@/lib/env.client";
 import { candidatePath, safeNext } from "@/lib/site";
 import { recordActivity } from "@/modules/activity-log/activity-log.controller";
-import { recordConsent } from "@/modules/candidate/consent";
+import { recordConsent } from "@/modules/candidate/candidate-consent";
 import { sendEmail, sendSms } from "@/utils/email";
 import { otpEmail, otpSms } from "@/modules/notification/message-templates";
 import { AppError } from "@/utils/errors";
 import { logger } from "@/config/logger";
 import { clientIp, visitorAddress } from "@/middleware/rate-limit";
-import { clearBalanceCache } from "@/modules/credit/credit.controller";
 import { startFreePlan } from "@/modules/subscription/subscription.controller";
-import { checkCode, clearWait, createChallenge, getChallenge, isKnownDevice, issueCode, limitCodes, makeDeviceMark, type Challenge } from "./otp";
+import { checkCode, clearCodeWait, createChallenge, getChallenge, isKnownDevice, createCode, limitCodes, makeDeviceMark, type Challenge } from "./otp";
 import { parseIdentifier, type sendOtpSchema } from "./auth.schema";
 import { createSession, type Tokens } from "./session";
 import { verifyTurnstile } from "@/middleware/captcha";
@@ -22,12 +21,12 @@ import { verifyTurnstile } from "@/middleware/captcha";
 async function deliver(id: string, c: Challenge, headers: Headers): Promise<void> {
   const address = visitorAddress(headers);
   await limitCodes(c, address);
-  const code = await issueCode(id);
+  const code = await createCode(id);
   try {
     if (c.channel === "email") await sendEmail({ to: c.value, ...otpEmail(code) });
     else await sendSms(c.value, otpSms(code));
   } catch (err) {
-    await clearWait(c, address);
+    await clearCodeWait(c, address);
     logger.error({ err, channel: c.channel }, "otp delivery failed");
     throw new AppError(502, "OTP_NOT_SENT", "We couldn't send the code. Please try again in a moment.");
   }
@@ -106,7 +105,6 @@ async function createCandidate(c: Challenge): Promise<CandidateDoc> {
     await startFreePlan(String(doc._id), session);
     return doc.toObject<CandidateDoc>();
   });
-  await clearBalanceCache(String(created._id));
   await recordActivity("auth.signup", String(created._id), { channel: c.channel });
   return created;
 }

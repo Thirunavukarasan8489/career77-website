@@ -1,6 +1,6 @@
 import "server-only";
-import { cacheLife, cacheTag } from "next/cache";
-import { connectMongo } from "@/config/database";
+import { cacheLife } from "next/cache";
+import { connectDatabase } from "@/config/database";
 import { CreditCost } from "./credit-cost.model";
 import { Plan } from "./plan.model";
 import fallback from "@/content/plans.json";
@@ -9,13 +9,11 @@ import { isProduction } from "@/config/env";
 import { AppError } from "@/utils/errors";
 import type { CostKey, PublicCost, PublicPlan } from "./subscription.types";
 
-export const PLANS_TAG = "plans";
-
 const fallbackPlans = fallback.plans as PublicPlan[];
 
 // The admin side writes these records, so a missing field must not break a page, and a record without a name is left out.
 async function readPlans(): Promise<PublicPlan[]> {
-  await connectMongo();
+  await connectDatabase();
   const rows = await Plan.find({ active: true }).sort({ order: 1 }).lean();
   return rows
     .filter((p) => p.code && p.name)
@@ -23,23 +21,21 @@ async function readPlans(): Promise<PublicPlan[]> {
 }
 
 async function readCosts(): Promise<PublicCost[]> {
-  await connectMongo();
+  await connectDatabase();
   const rows = await CreditCost.find().sort({ order: 1 }).lean();
   return rows.filter((c) => c.key && c.label).map((c) => ({ key: c.key, label: c.label, credits: c.credits ?? null, plans: c.plans ?? [] }));
 }
 
-/** For the static marketing pages. The admin side clears the "plans" tag when plans change. */
+/** For the static marketing pages. A change in the admin panel shows after some minutes. */
 export async function getPublicPlans(): Promise<{ plans: PublicPlan[]; costs: PublicCost[] }> {
   "use cache";
-  cacheTag(PLANS_TAG);
-  cacheLife("hours");
+  cacheLife("minutes");
   // The build machine usually has no database, so the page then starts from the checked-in placeholders.
   if (!process.env.MONGODB_URI) return { plans: fallbackPlans, costs: fallback.costs };
   try {
     const [plans, costs] = await Promise.all([readPlans(), readCosts()]);
     return { plans: plans.length ? plans.filter((p) => p.kind === "plan") : fallbackPlans, costs: costs.length ? costs : fallback.costs };
   } catch {
-    cacheLife("minutes");
     return { plans: fallbackPlans, costs: fallback.costs };
   }
 }

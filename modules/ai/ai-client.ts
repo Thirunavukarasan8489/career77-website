@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import type { z } from "zod";
 import { env, isProduction } from "@/config/env";
 import { logger } from "@/config/logger";
-import { aiConfigured, modelFor, supportsFallback, type Tier } from "./ai-models";
+import { isAiReady, getModel, supportsFallback, type Tier } from "./ai-models";
 
 /** The only module that calls Claude. */
 let client: Anthropic | undefined;
@@ -27,11 +27,11 @@ function record(task: string, version: string, model: string, started: number, u
 export type Prompt = { task: string; version: string; system: string };
 
 /** Candidate text always travels as JSON data inside a user message, never inside the instructions. */
-export function asData(data: unknown): string {
+function asData(data: unknown): string {
   return `<candidate_data>\n${JSON.stringify(data).replace(/</g, "\\u003c")}\n</candidate_data>`;
 }
 
-export async function runJson<S extends z.ZodType>(o: {
+export async function askForJson<S extends z.ZodType>(o: {
   prompt: Prompt;
   tier: Tier;
   data: unknown;
@@ -40,11 +40,11 @@ export async function runJson<S extends z.ZodType>(o: {
   /** Built-in rules used when no API key is set. Development only. */
   sample: () => z.infer<S>;
 }): Promise<{ output: z.infer<S>; source: "ai" | "sample" }> {
-  if (!aiConfigured()) {
+  if (!isAiReady()) {
     if (isProduction) throw new AiError("api");
     return { output: o.schema.parse(o.sample()) as z.infer<S>, source: "sample" };
   }
-  const model = modelFor(o.tier);
+  const model = getModel(o.tier);
   const started = Date.now();
   try {
     const res = await anthropic().beta.messages.parse({
@@ -68,9 +68,9 @@ export async function runJson<S extends z.ZodType>(o: {
 }
 
 /** Streams a short piece of plain text. The caller supplies its own fallback if this throws. */
-export async function* streamText(o: { prompt: Prompt; tier: Tier; data: unknown; signal?: AbortSignal }): AsyncGenerator<string> {
-  if (!aiConfigured()) throw new AiError("api");
-  const model = modelFor(o.tier);
+export async function* askForText(o: { prompt: Prompt; tier: Tier; data: unknown; signal?: AbortSignal }): AsyncGenerator<string> {
+  if (!isAiReady()) throw new AiError("api");
+  const model = getModel(o.tier);
   const started = Date.now();
   const stream = anthropic().messages.stream(
     { model, max_tokens: 4000, system: o.prompt.system, messages: [{ role: "user", content: asData(o.data) }], output_config: { effort: "low" } },

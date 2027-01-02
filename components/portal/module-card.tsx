@@ -1,6 +1,6 @@
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { cn } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
 import { candidatePath } from "@/lib/site";
 
 export function ModuleCard({ slug, title, text, meta, lessons, done, complete }: { slug: string; title: string; text: string; meta: string; lessons: number; done: number; complete: boolean }) {

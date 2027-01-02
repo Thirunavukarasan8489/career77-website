@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   reactCompiler: true,
   productionBrowserSourceMaps: false,
-  serverExternalPackages: ["mongoose", "pdfkit", "mammoth", "unpdf", "pino", "bullmq", "ioredis"],
+  serverExternalPackages: ["mongoose", "pdfkit", "mammoth", "unpdf", "pino"],
   images: { formats: ["image/avif", "image/webp"] },
   cacheComponents: true,
   partialPrefetching: true,

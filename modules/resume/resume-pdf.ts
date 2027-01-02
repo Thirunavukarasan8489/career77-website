@@ -3,7 +3,7 @@ import type { ResumeContent } from "./resume-version.model";
 import { renderPdf } from "@/utils/pdf";
 
 /** A single-column layout, because applicant tracking systems read those most reliably. */
-export function resumePdf(c: ResumeContent): Promise<Buffer> {
+export function drawResumePdf(c: ResumeContent): Promise<Buffer> {
   const contact = [c.location, c.email, c.phone].filter(Boolean).join("  ·  ");
   const texts = [
     c.name, contact, c.summary, ...c.skills, ...c.education,

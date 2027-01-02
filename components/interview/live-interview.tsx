@@ -2,13 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { Notice } from "@/components/ui/bits";
+import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { CheckIcon, MicIcon, MicOffIcon } from "@/components/ui/icons";
 import { Sheet } from "@/components/ui/sheet";
 import { api, apiRaw, errorText } from "@/lib/api-client";
-import { readEvents } from "@/lib/sse";
-import { cn } from "@/lib/utils";
+import { readEvents } from "@/lib/read-events";
+import { cn } from "@/lib/class-names";
 import type { InterviewView } from "@/modules/interview/interview.controller";
 import { candidatePath } from "@/lib/site";
 

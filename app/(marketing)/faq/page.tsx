@@ -2,7 +2,7 @@ import Link from "next/link";
 import { FaqList } from "@/components/marketing/faq-list";
 import { JsonLd } from "@/components/seo/json-ld";
 import faq from "@/content/faq.json";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta } from "@/lib/page-meta";
 
 export const metadata = pageMeta(
   "/faq",

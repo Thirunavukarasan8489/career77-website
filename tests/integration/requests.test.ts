@@ -10,7 +10,7 @@ import { ACCESS_COOKIE, CSRF_COOKIE } from "@/lib/cookies";
 import { createSession } from "@/modules/auth/session";
 import { markNotificationsRead } from "@/modules/notification/notification.actions";
 import { newCsrfToken } from "@/middleware/csrf";
-import { route } from "@/middleware/request-wrapper";
+import { apiRoute } from "@/middleware/api-route";
 import { getPlans, getPublicPlans } from "@/modules/subscription/plans";
 import { makeCandidate, withDatabase } from "./helpers";
 
@@ -62,12 +62,12 @@ describe("size of a request", () => {
   });
   it("stops reading every other request at the limit", async () => {
     const { seen, body } = endless(200);
-    const handler = route({ auth: "none", body: z.strictObject({ a: z.string() }) }, async () => "ok");
+    const handler = apiRoute({ auth: "none", body: z.strictObject({ a: z.string() }) }, async () => "ok");
     expect((await handler(post("/api/v1/x", { body }), params)).status).toBe(413);
     expect(seen.kb).toBeLessThanOrEqual(160);
   });
   it("still reads a normal body with letters of several bytes", async () => {
-    const handler = route({ auth: "none", body: z.strictObject({ name: z.string() }) }, async ({ body }) => body.name);
+    const handler = apiRoute({ auth: "none", body: z.strictObject({ name: z.string() }) }, async ({ body }) => body.name);
     const res = await handler(post("/api/v1/x", { body: JSON.stringify({ name: "பிரியா ₹" }) }), params);
     expect(await res.json()).toEqual({ data: "பிரியா ₹" });
   });
@@ -76,7 +76,7 @@ describe("size of a request", () => {
 describe("limit for changes", () => {
   it("applies to a route without its own limit, for each person", async () => {
     const [a, b] = [await signIn(), await signIn()];
-    const handler = route({ auth: "required" }, async () => "ok");
+    const handler = apiRoute({ auth: "required" }, async () => "ok");
     const codes: number[] = [];
     for (let i = 0; i < 61; i++) codes.push((await handler(post("/api/v1/x", { token: a.access }), params)).status);
     expect(codes.filter((c) => c === 200)).toHaveLength(60);
@@ -84,7 +84,7 @@ describe("limit for changes", () => {
     expect((await handler(post("/api/v1/x", { token: b.access }), params)).status).toBe(200);
   });
   it("applies to routes without sign-in, for each address", async () => {
-    const handler = route({ auth: "none" }, async () => "ok");
+    const handler = apiRoute({ auth: "none" }, async () => "ok");
     let last = 200;
     for (let i = 0; i < 301; i++) last = (await handler(post("/api/v1/x", { ip: "10.9.9.9" }), params)).status;
     expect(last).toBe(429);
@@ -104,8 +104,8 @@ describe("health", () => {
   it("asks the database once for many calls", async () => {
     const mongoose = (await import("mongoose")).default;
     const { GET } = await import("@/app/api/health/route");
-    const { connectMongo } = await import("@/config/database");
-    await connectMongo();
+    const { connectDatabase } = await import("@/config/database");
+    await connectDatabase();
     const ping = vi.fn(async () => ({ ok: 1 }));
     const admin = vi.spyOn(mongoose.connection.db!, "admin").mockReturnValue({ ping } as never);
     const answers = await Promise.all(Array.from({ length: 20 }, () => GET()));
@@ -123,8 +123,8 @@ describe("database address", () => {
     const use = async (uri: string) => {
       process.env.MONGODB_URI = uri;
       vi.resetModules();
-      const { connectMongo } = await import("@/config/database");
-      await Promise.all([connectMongo(), connectMongo()]);
+      const { connectDatabase } = await import("@/config/database");
+      await Promise.all([connectDatabase(), connectDatabase()]);
       return mongoose.connection.name;
     };
     const first = new URL(before).pathname.slice(1);

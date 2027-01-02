@@ -1,6 +1,6 @@
 # Career77 website and candidate portal
 
-Public website, sign-up and candidate portal in one Next.js 16 app, with a separate worker for background jobs. The full specification is in [career77-web-dev-spec.md](career77-web-dev-spec.md) and the screens are in [docs/](docs/).
+Public website, sign-up and candidate portal in one Next.js 16 app, with a separate worker for background jobs. The full specification is in [career77-web-dev-spec.md](docs/career77-web-dev-spec.md) and the screens are in [docs/](docs/).
 
 ## Run it locally
 
@@ -23,11 +23,11 @@ Services without a real value are replaced by a local stand-in. None of these ex
 |---|---|
 | Email and SMS | Written to `.data/outbox/`. Your sign-in code is in `email-latest.txt` |
 | S3 | Files in `.data/storage/` |
-| Redis | Memory of the running process. Jobs run straight after the request |
+| Worker | Jobs run straight after the request. Production needs `npm run worker` |
 | Claude | Fixed sample rules. Pages show a "sample" notice |
 | Cashfree | Payments are switched off until sandbox keys are set |
 
-`docker compose up -d` starts real MongoDB, Redis and S3 (localstack) instead.
+`docker compose up -d` starts real MongoDB and S3 (localstack) instead.
 
 ## Commands
 
@@ -37,7 +37,7 @@ Services without a real value are replaced by a local stand-in. None of these ex
 | `npm test` | Unit and integration tests, on a throwaway database |
 | `npm run test:e2e` | Browser tests on phone and desktop. Run `npm run build` first. Starts its own server and database |
 | `npm run build`, `npm start` | Production build of the web app |
-| `npm run build:worker`, `npm run worker` | Background worker. Needs `REDIS_URL` |
+| `npm run build:worker`, `npm run worker` | Background worker for production. It reads its jobs from MongoDB |
 | `npm run db:indexes`, `npm run db:seed` | Create indexes, load plans and training content |
 
 ## Where things are
@@ -51,11 +51,11 @@ Services without a real value are replaced by a local stand-in. None of these ex
 | `content` | Plans, questions, roles, training, FAQ and legal text |
 | `modules` | Business rules, one folder per area: controller, models, schema and longer rules |
 | `middleware` | Request wrapper, CSRF, rate limit, captcha |
-| `config` | Settings, database, Redis, logger |
-| `utils` | Errors, IDs, file storage, email, PDF |
+| `config` | Settings, database, logger |
+| `utils` | Errors, IDs, codes and counters that end by themselves, file storage, email, PDF |
 | `jobs` | Worker, queue and one file per job |
 | `lib` | Helpers that are safe in the browser |
-| `proxy.ts`, `lib/csp.ts` | Sign-in gate and content security policy |
+| `proxy.ts`, `lib/security-policy.ts` | Sign-in gate and content security policy |
 
 Browser code may import only schemas, Server Actions and types from `modules`. A lint rule checks this.
 
@@ -70,7 +70,7 @@ Browser code may import only schemas, Server Actions and types from `modules`. A
 
 ## Demo
 
-`DEMO_MODE=1` runs the built app with the local stand-ins, so a client can look at it before the paid keys exist. It works on `*.vercel.app` and on the addresses in `DEMO_HOSTS`, never on a live address. A demo is public, so it needs its own four secrets: `JWT_ACCESS_SECRET`, `OTP_PEPPER`, `CSRF_SECRET` and `REVALIDATE_SECRET`. Without them it does not start.
+`DEMO_MODE=1` runs the built app with the local stand-ins, so a client can look at it before the paid keys exist. It works on `*.vercel.app` and on the addresses in `DEMO_HOSTS`, never on a live address. A demo is public, so it needs its own three secrets: `JWT_ACCESS_SECRET`, `OTP_PEPPER` and `CSRF_SECRET`. Without them it does not start.
 
 ## Going live
 

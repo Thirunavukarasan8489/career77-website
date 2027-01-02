@@ -3,7 +3,7 @@ import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
 import { cache } from "react";
-import { connectMongo, op } from "@/config/database";
+import { connectDatabase, op } from "@/config/database";
 import { Session } from "./session.model";
 import { Candidate, type CandidateDoc } from "@/modules/candidate/candidate.model";
 import { logger } from "@/config/logger";
@@ -11,7 +11,7 @@ import { ACCESS_COOKIE, ACCESS_TTL_SEC, REFRESH_COOKIE, REFRESH_TTL_SEC, SECURE_
 import { env } from "@/config/env";
 import { AppError } from "@/utils/errors";
 import { sha256 } from "@/utils/ids";
-import { limitWrites } from "@/middleware/rate-limit";
+import { limitChanges } from "@/middleware/rate-limit";
 import { newRefreshToken, readRefreshToken, signAccessToken, verifyAccessToken } from "./tokens";
 import { candidatePath } from "@/lib/site";
 
@@ -35,7 +35,7 @@ async function saveLastActive(candidate: CandidateDoc): Promise<void> {
 async function load(token: string | undefined): Promise<AuthSession | null> {
   const claims = await verifyAccessToken(token);
   if (!claims) return null;
-  await connectMongo();
+  await connectDatabase();
   const [session, candidate] = await Promise.all([
     Session.findOne({ _id: claims.sessionId, candidateId: claims.candidateId }).select("revokedAt expiresAt").lean(),
     Candidate.findById(claims.candidateId).select("-searchWords -suspensionReason").lean<CandidateDoc>(),
@@ -49,7 +49,7 @@ async function load(token: string | undefined): Promise<AuthSession | null> {
 export const getSessionFromRequest = (req: NextRequest) => load(req.cookies.get(ACCESS_COOKIE)?.value);
 
 /** One lookup per render, however many components ask. */
-export const getSession = cache(async (): Promise<AuthSession | null> => load((await cookies()).get(ACCESS_COOKIE)?.value));
+const getSession = cache(async (): Promise<AuthSession | null> => load((await cookies()).get(ACCESS_COOKIE)?.value));
 
 /** For portal pages. An expired access token goes through the refresh route, which ends at /login if it cannot help. */
 export async function requirePage(opts: { onboarded?: boolean; allowOnHold?: boolean } = {}): Promise<AuthSession> {
@@ -70,7 +70,7 @@ export async function requireAction(): Promise<AuthSession> {
   const session = await getSession();
   if (!session) throw new AppError(401, "UNAUTHENTICATED", "Your session ended. Please refresh the page.");
   if (isOnHold(session.candidate)) throw onHoldError();
-  await limitWrites(await headers(), session.candidateId);
+  await limitChanges(await headers(), session.candidateId);
   return session;
 }
 
@@ -87,7 +87,7 @@ export async function createSession(candidate: Pick<CandidateDoc, "_id" | "token
 export async function rotateSession(token: string | undefined): Promise<Tokens | null> {
   const parsed = readRefreshToken(token);
   if (!parsed || !token) return null;
-  await connectMongo();
+  await connectDatabase();
   const hash = sha256(token);
   const next = newRefreshToken(parsed.sessionId);
   const now = new Date();

@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { buttonClass } from "@/components/ui/button";
-import { cn, creditsLabel, rupees } from "@/lib/utils";
+import { cn } from "@/lib/class-names";
+import { formatCredits, formatRupees } from "@/lib/format";
 import type { PublicPlan } from "@/modules/subscription/subscription.types";
 import { candidatePath } from "@/lib/site";
 
@@ -50,10 +51,10 @@ function PlanCard({ plan, best }: { plan: PublicPlan; best: boolean }) {
         {best && <span className="rounded-chip bg-paper px-3 py-2 text-[13px] font-bold leading-[18px] text-on-paper">Best fit for you</span>}
       </div>
       <p className="mt-3 font-heading text-[56px] font-extrabold leading-[1.1] tracking-[-0.035em]">
-        {rupees(plan.pricePaise)}
+        {formatRupees(plan.pricePaise)}
         <span className="ml-1 text-[17px] font-semibold tracking-normal">{free ? "forever" : "/ month"}</span>
       </p>
-      <p className="mt-4 text-[15px] font-semibold leading-6">{creditsLabel(plan.monthlyCredits)} credits a month</p>
+      <p className="mt-4 text-[15px] font-semibold leading-6">{formatCredits(plan.monthlyCredits)} credits a month</p>
       <ul className={cn("mb-6 mt-4 grid gap-2.5 border-t pt-5 text-[15px] leading-6", best ? "border-panel-line" : "border-outline")}>
         {plan.features.map((f) => <li key={f}><span aria-hidden="true">✓ </span>{f}</li>)}
       </ul>

@@ -19,7 +19,7 @@ const localPreview = process.env.LOCAL_PREVIEW === "1" && /^http:\/\/localhost(:
 /**
  * Client demo before the paid keys exist. Only on a preview host (*.vercel.app or one listed in DEMO_HOSTS),
  * never on a live host. Uses the same local stand-ins as development: sample AI output, OTP shown on screen,
- * Cashfree sandbox or mock payment, no captcha. The four secrets must be its own.
+ * Cashfree sandbox or mock payment, no captcha. The three secrets must be its own.
  */
 const demoHosts = (process.env.DEMO_HOSTS ?? "").split(",").map((h) => h.trim()).filter(Boolean);
 const demoMode =
@@ -58,12 +58,10 @@ const schema = z.object({
     z.string().startsWith("mongodb").refine((uri) => !ADMIN_DATABASE.test(uri), { message: "is the database of the admin panel. Use this app's own one, such as career77-website" }),
     "mongodb://127.0.0.1:27017/career77-website",
   ),
-  REDIS_URL: service(z.string().startsWith("redis")),
 
   JWT_ACCESS_SECRET: secret(48, "development-only-access-secret-do-not-use-in-production"),
   OTP_PEPPER: secret(32, "development-only-otp-pepper-do-not-use"),
   CSRF_SECRET: secret(32, "development-only-csrf-secret-do-not-use"),
-  REVALIDATE_SECRET: secret(32, "development-only-revalidate-secret-x"),
   TURNSTILE_SECRET: service(z.string().min(10)),
   TRUSTED_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
 
@@ -127,5 +125,3 @@ export const env: Env = new Proxy({} as Env, {
 });
 
 export const isProduction = isProd;
-/** True only for the client demo on a preview host. Use it to show the "Demo: sample data" banner and the on-screen OTP. */
-export const isDemo = demoMode;

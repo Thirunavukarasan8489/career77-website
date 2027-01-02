@@ -3,9 +3,9 @@ import { CHALLENGE_COOKIE, DEVICE_COOKIE, SECURE_COOKIES } from "@/lib/cookies";
 import { verifyOtpSchema } from "@/modules/auth/auth.schema";
 import { verifyOtp } from "@/modules/auth/auth.controller";
 import { setAuthCookies } from "@/modules/auth/session";
-import { route } from "@/middleware/request-wrapper";
+import { apiRoute } from "@/middleware/api-route";
 
-export const POST = route({ auth: "none", body: verifyOtpSchema, limit: { key: "otp-verify", max: 500, windowSec: 3600, by: "ip" } }, async ({ req, body }) => {
+export const POST = apiRoute({ auth: "none", body: verifyOtpSchema, limit: { key: "otp-verify", max: 500, windowSec: 3600, by: "ip" } }, async ({ req, body }) => {
   const { tokens, next, deviceMark } = await verifyOtp(req.cookies.get(CHALLENGE_COOKIE)?.value, body.code, req.headers.get("user-agent") ?? "");
   const res = NextResponse.json({ data: { next } });
   setAuthCookies(res, tokens);

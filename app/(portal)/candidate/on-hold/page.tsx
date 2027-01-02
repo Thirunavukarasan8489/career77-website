@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogOutButton } from "@/components/portal/profile-forms";
+import { LogOutButton } from "@/components/portal/account-actions";
 import { ButtonLink } from "@/components/ui/button";
 import { MessagePage } from "@/components/ui/message-page";
 import contact from "@/content/contact.json";

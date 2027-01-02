@@ -8,7 +8,7 @@ Career77 is an AI career development and interview-practice product, built by Sl
 | Candidate portal | `career77.in/candidate` | this one |
 | Admin panel | `admin.career77.in` | `career77-admin` |
 
-**The whole project has one MongoDB database and one Redis**, shared by both repos. This app moves onto them in step 8 of the guide, when its collections match the contract. Until then it uses its own development database. The portal has no repo of its own.
+**The whole project has one MongoDB database**, shared by both repos. There is no Redis: jobs, codes and request limits are in MongoDB too. This app moves onto it in step 8 of the guide, when its collections match the contract. Until then it uses its own development database. The portal has no repo of its own.
 
 @AGENTS.md
 
@@ -16,7 +16,7 @@ Career77 is an AI career development and interview-practice product, built by Sl
 
 - `docs/website-guide.md`: what to do next, in which order, and the state of each step
 - `docs/shared-data-contract.md` in `career77-admin`: collections, fields and who may write them. Called "the contract" here
-- `career77-web-dev-spec.md`, `docs/desktop-view/`, `docs/mobile-view/`: screens and design
+- `docs/career77-web-dev-spec.md`, `docs/desktop-view/`, `docs/mobile-view/`: screens and design
 - `README.md`: start, commands, folders
 - `node_modules/next/dist/docs/`: this version of Next.js. Read the guide before using an API
 
@@ -46,10 +46,13 @@ app/(portal)/candidate/    signed-in pages
 app/api/v1/<area>/         Route Handlers, one file per URL
 app/api/webhooks/          Cashfree
 modules/<area>/            controller, models, schema, longer rules
-middleware/                request wrapper, sign-in, CSRF, rate limit, captcha
-config/  utils/            env, database, redis, logger; backend helpers
-jobs/                      worker and jobs
-components/  content/  lib/    screens, texts, browser-safe helpers
+middleware/                `apiRoute()`, CSRF, rate limit, captcha
+config/  utils/            env, database, logger; backend helpers
+jobs/                      worker, job queue, one file per job
+components/<area>/         screens; shared parts in components/ui/
+content/  lib/             texts, browser-safe helpers
+scripts/                   commands for npm; stand-ins for the worker in scripts/stubs/
+tests/                     unit, integration, e2e
 ```
 
 The `*.actions.ts` files become Route Handlers in the step that changes their area.
@@ -57,14 +60,14 @@ The `*.actions.ts` files become Route Handlers in the step that changes their ar
 - **Flow:** `route.ts` → `middleware/` → controller → model → MongoDB. Pages are server components and call controllers directly, never our own API.
 - **No `server/` folder, no service layer, no Server Actions.** Changes from the browser go through Route Handlers.
 - **Files:** `credit.controller.ts`, `credit-balance.model.ts`, `credit.schema.ts`, `plan-picker.tsx`.
-- **Names:** full words. Functions are verb + noun (`reserveCredits`). Yes/no values start with `is`, `has` or `can`.
+- **Names:** full words that say what something is, and the same word as in the admin panel. Functions are verb + noun (`reserveCredits`, `findLatestResume`). No file for mixed things, such as `utils.ts` or `parts.tsx`. Yes/no values start with `is`, `has` or `can`.
 - **Database:** collections are camelCase plural, fields like `candidateId` and `amountInPaise`, status values in snake_case.
 - **Links:** portal links only through `candidatePath()`. API addresses stay `/api/v1/...`.
 
 ## Rules
 
 **Security**
-- Every `/api/v1` route uses the request wrapper: size limit, CSRF, rate limit, Zod schema, and sign-in unless it is public. Hiding a button is not a security check.
+- Every `/api/v1` route uses `apiRoute()` from `middleware/api-route.ts`: size limit, CSRF, rate limit, Zod schema, and sign-in unless it is public. Hiding a button is not a security check.
 - Every query for candidate data includes the `candidateId` of the session. Someone else's record answers "not found".
 - Check `candidates.status` on every request.
 - Zod schemas are strict and give every text a maximum length. Own query operators go through `op()`.
@@ -83,6 +86,7 @@ The `*.actions.ts` files become Route Handlers in the step that changes their ar
 - Refunds belong to the admin panel. A refund webhook is saved and changes nothing else.
 - Plans, prices, costs, roles and email texts come from the database. Never assume three plans.
 - Webhooks and jobs must be safe to run twice.
+- This app's own collections for jobs and short-lived values are `portalJobs` and `temporaryValues`. The admin panel has its own: `backgroundJobs` and `rateLimits`.
 
 **AI**
 - The resume AI never invents facts. It asks the candidate for what is missing.
@@ -170,7 +174,7 @@ Use the one that fits. Each ends with the checks below.
 4. Browser test on phone and laptop.
 
 **New API route**
-1. Strict schema, then the wrapper with sign-in and rate limit, then the controller.
+1. Strict schema, then `apiRoute()` with sign-in and rate limit, then the controller.
 2. The query includes the owner. Errors tell nothing about the system.
 3. Tests: wrong input, no session, a stranger's record, the same request twice.
 
@@ -193,7 +197,7 @@ Use the one that fits. Each ends with the checks below.
 3. Test hidden instructions, invented facts, a refusal, a broken answer and a timeout. Credits come back when it fails.
 4. Look at tokens and cost before and after.
 
-**Background job:** safe to run twice, with a time limit. When it finally fails, credits come back and the candidate is told. A regular check finds jobs that got stuck.
+**Background job:** safe to run twice, with a time limit. It holds only IDs, never a name, an address or a text. When it finally fails, credits come back and the candidate is told. A regular check finds jobs that got stuck.
 
 **Email or notification:** text from `messageTemplates`, values escaped, no score and no resume text, respects `isOn`, sent after the data is saved.
 
@@ -241,7 +245,7 @@ Fix every failure. Never turn off a rule or a test to pass.
      | Money | The same request twice, two at once, a changed price, a wrong amount, a false or old webhook |
      | Files | A wrong type, a file that unpacks to gigabytes, scripts inside, a file that never finishes |
      | AI | Hidden instructions in a resume or answer, invented facts, many requests to raise the cost |
-     | Failure | Database, Redis, Claude or Cashfree stops in the middle. Nothing is lost, charged twice or stuck |
+     | Failure | Database, worker, Claude or Cashfree stops in the middle. Nothing is lost, charged twice or stuck |
 
    - No personal data in the logs, also when the database reports an error.
    - No secret in the code, the logs, `.next/static` or the files to commit.

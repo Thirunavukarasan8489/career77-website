@@ -1,6 +1,6 @@
 import { LegalPage } from "@/components/marketing/legal-page";
 import { terms } from "@/content/legal";
-import { pageMeta } from "@/lib/seo";
+import { pageMeta } from "@/lib/page-meta";
 
 export const metadata = pageMeta(
   "/terms",
