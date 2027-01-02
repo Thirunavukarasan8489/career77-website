@@ -1,11 +1,13 @@
+/** The plan of every candidate who didn't buy one. */
+export const FREE_PLAN_KEY = "free";
+
+/** Null means "not decided yet", or for a price "not sold for that period". */
 export type PublicPlan = {
-  code: string;
-  kind: "plan" | "topup";
+  key: string;
   name: string;
-  pricePaise: number | null;
-  monthlyCredits: number | null;
+  monthlyPriceInPaise: number | null;
+  yearlyPriceInPaise: number | null;
+  creditsOnSignUp: number | null;
+  creditsPerMonth: number | null;
   features: string[];
-  voice: boolean;
 };
-export type PublicCost = { key: string; label: string; credits: number | null; plans: string[] };
-export type CostKey = "resume_analysis" | "interview_text" | "interview_voice" | "skill_gap" | "role_suggestions";

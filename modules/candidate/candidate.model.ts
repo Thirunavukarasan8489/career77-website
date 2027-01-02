@@ -38,8 +38,6 @@ export interface CandidateDoc {
   /** Raised to end every access token at once. */
   tokenVersion?: number;
   contentErasedAt?: Date;
-  /** Touched inside every ledger write, so two writes for one candidate cannot run side by side. Goes away in step 3. */
-  creditSeq?: number;
 }
 
 const schema = new Schema<CandidateDoc>(
@@ -68,7 +66,6 @@ const schema = new Schema<CandidateDoc>(
     onboardedAt: Date,
     tokenVersion: { type: Number, default: 0 },
     contentErasedAt: Date,
-    creditSeq: { type: Number, default: 0 },
   },
   { timestamps: true, collection: "candidates" },
 );

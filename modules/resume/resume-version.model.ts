@@ -43,7 +43,8 @@ export interface ResumeVersionDoc {
   targetRole?: string;
   status: "processing" | "ready" | "failed";
   failure?: string;
-  reservationId?: string;
+  /** The ID under which the credits are held: the upload, or this version when it was made for a role. */
+  creditJobId?: Id;
   content: ResumeContent;
   /** Details the candidate typed in themselves. They count as facts for the AI guard. */
   facts: string[];
@@ -65,7 +66,7 @@ const schema = new Schema<ResumeVersionDoc>(
     targetRole: String,
     status: { type: String, enum: ["processing", "ready", "failed"], default: "processing" },
     failure: String,
-    reservationId: String,
+    creditJobId: ObjectId,
     content: {
       _id: false,
       name: { type: String, default: "" },

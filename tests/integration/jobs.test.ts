@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as handlers from "@/jobs/job-handlers";
 import { addJob, MAX_ATTEMPTS, runJob, takeJob } from "@/jobs/job-queue";
 import { PortalJob } from "@/jobs/portal-job.model";
-import { getBalance, grant, reserve } from "@/modules/credit/credit.controller";
+import { withTransaction } from "@/config/database";
+import { reserveCredits } from "@/modules/credit/credit-ledger";
 import { Resume } from "@/modules/resume/resume.model";
 import { saveContactMessage } from "@/modules/support/support.controller";
 import { addToCount, deleteValues, getSecondsLeft, getValue, saveValue, saveValueOnce, takeValue, TemporaryValue } from "@/utils/temporary-values";
-import { makeCandidate, withDatabase } from "./helpers";
+import { findAvailable, giveTestCredits, makeCandidate, withDatabase } from "./helpers";
 
 vi.hoisted(() => void (process.env.SUPPORT_INBOX = "team@example.com"));
 withDatabase();
@@ -95,11 +96,11 @@ describe("jobs", () => {
   });
   it("give the credits back when the worker stopped every time, and when that fails once too", async () => {
     const { id } = await makeCandidate();
-    await grant({ candidateId: id, type: "purchase", amount: 100, reason: "test", sourceKey: `j:${id}` });
-    const { reservationId } = await reserve({ candidateId: id, amount: 20, reason: "test", key: "job-test" });
-    const resume = await Resume.create({ candidateId: id, fileName: "cv.pdf", contentType: "application/pdf", size: 1, storageKey: "resumes/x.pdf", status: "processing", reservationId });
+    await giveTestCredits(id, 100);
+    const resume = await Resume.create({ candidateId: id, fileName: "cv.pdf", contentType: "application/pdf", size: 1, storageKey: "resumes/x.pdf", status: "processing" });
+    await withTransaction((session) => reserveCredits({ candidateId: id, credits: 20, jobId: resume._id, description: "Resume review" }, session));
     await PortalJob.create({ name: "readResume", payload: { resumeId: String(resume._id) }, status: "running", attemptCount: MAX_ATTEMPTS, lockId: "gone", lockedUntil: past() });
-    expect(await getBalance(id)).toBe(80);
+    expect(await findAvailable(id)).toBe(80);
 
     const run = vi.spyOn(handlers, "handleJob");
     vi.spyOn(handlers, "handleFailedJob").mockRejectedValueOnce(new Error("database away"));
@@ -107,12 +108,27 @@ describe("jobs", () => {
     await PortalJob.updateMany({}, { $set: { lockedUntil: past() } });
     expect(await runJob((await takeJob())!)).toBeNull();
     expect(run).not.toHaveBeenCalled();
-    expect(await getBalance(id)).toBe(100);
+    expect(await findAvailable(id)).toBe(100);
     expect((await PortalJob.findOne().lean())?.status).toBe("failed");
     expect((await Resume.findById(resume._id).lean())?.status).toBe("failed");
   });
+  it("of a transaction start after it, and don't exist when it fails", async () => {
+    const run = vi.spyOn(handlers, "handleJob");
+    const save = (fail: boolean) => withTransaction(async (session) => {
+      await addJob("makeReceipt", { orderId: "none" }, { session });
+      expect(run).not.toHaveBeenCalled();
+      if (fail) throw new Error("stopped");
+    });
+    await expect(save(true)).rejects.toThrow("stopped");
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(await PortalJob.countDocuments()).toBe(0);
+    expect(run).not.toHaveBeenCalled();
+    await save(false);
+    await vi.waitFor(async () => expect((await PortalJob.findOne().lean())?.status).toBe("completed"));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
   it("with the same key are stored once", async () => {
-    await ten(() => addJob("cleanUp", {}, "cleanUp:slot"));
+    await ten(() => addJob("cleanUp", {}, { uniqueKey: "cleanUp:slot" }));
     expect(await PortalJob.countDocuments()).toBe(1);
     await vi.waitFor(async () => expect((await PortalJob.findOne().lean())?.status).toBe("completed"));
   });

@@ -35,10 +35,14 @@ it("development still starts without any setting", async () => {
   expect((await start({ NODE_ENV: "development", DEMO_MODE: "", SITE_URL: "" })).SITE_URL).toBe("http://localhost:3000");
 });
 
-it("refuses the database of the admin panel, where the same collections hold other records", async () => {
-  await expect(start({ NODE_ENV: "development", MONGODB_URI: "mongodb://127.0.0.1:27017/career77_dev" })).rejects.toThrow(/MONGODB_URI: .*admin panel/);
-  await expect(start({ NODE_ENV: "development", MONGODB_URI: "mongodb://user:word@host-1:27017,host-2:27017/career77_dev?replicaSet=rs0" })).rejects.toThrow(/admin panel/);
-  expect((await start({ NODE_ENV: "development", MONGODB_URI: "mongodb://127.0.0.1:27017/career77-website" })).MONGODB_URI).toContain("career77-website");
+it("checks the settings at the start in production only", async () => {
+  vi.stubEnv("NEXT_RUNTIME", "nodejs");
+  const { register } = await import("@/instrumentation");
+  for (const name of SECRETS) vi.stubEnv(name, "short");
+  vi.stubEnv("NODE_ENV", "development");
+  await expect(register()).resolves.toBeUndefined();
+  vi.stubEnv("NODE_ENV", "production");
+  await expect(register()).rejects.toThrow(/JWT_ACCESS_SECRET/);
 });
 
 describe(".env.example", () => {

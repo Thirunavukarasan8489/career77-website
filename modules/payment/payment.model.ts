@@ -6,9 +6,9 @@ export interface PaymentDoc {
   _id: Id;
   candidateId: Id;
   orderId: string;
-  planCode: string;
+  planId: Id;
+  planKey: string;
   planName: string;
-  kind: "plan" | "topup";
   /** Copied from the plan when the order is made, so a later price change cannot alter a paid order. */
   amountPaise: number;
   credits: number;
@@ -25,9 +25,9 @@ const schema = new Schema<PaymentDoc>(
   {
     candidateId: { type: ObjectId, required: true },
     orderId: { type: String, required: true },
-    planCode: { type: String, required: true },
+    planId: { type: ObjectId, required: true },
+    planKey: { type: String, required: true },
     planName: { type: String, required: true },
-    kind: { type: String, enum: ["plan", "topup"], required: true },
     amountPaise: { type: Number, required: true },
     credits: { type: Number, required: true },
     status: { type: String, enum: ["created", "pending", "paid", "failed"], default: "created" },

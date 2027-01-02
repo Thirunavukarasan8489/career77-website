@@ -9,6 +9,12 @@ const cached: Cached = g.__mongo ?? (g.__mongo = { conn: null, promise: null, ca
 mongoose.set("strictQuery", true);
 mongoose.set("sanitizeFilter", true); // blocks $-operator injection in query filters
 
+/**
+ * Both apps use names such as `subscriptions` and `creditCosts` for different records. Until step 8 of the guide this app
+ * must not open the admin's database: pages would break, and records of two kinds would be mixed.
+ */
+const ADMIN_DATABASE = /^mongodb(?:\+srv)?:\/\/[^/]+\/career77_(?:dev|staging|prod)(?:\?|$)/;
+
 const connect = (uri: string) =>
   mongoose.connect(uri, {
     maxPoolSize: 20,
@@ -18,6 +24,9 @@ const connect = (uri: string) =>
 
 export async function connectDatabase(): Promise<typeof mongoose> {
   const uri = env.MONGODB_URI;
+  if (ADMIN_DATABASE.test(uri)) {
+    throw new Error("MONGODB_URI is the database of the admin panel. Use this app's own one: mongodb://127.0.0.1:27018/career77-website?replicaSet=rs0");
+  }
   if (cached.uri !== uri) {
     // `next dev` reads a changed .env without a restart. The open connection would stay on the old database.
     const isOpen = cached.promise !== null;
@@ -41,15 +50,11 @@ async function canTransact(): Promise<boolean> {
   return cached.canTransact;
 }
 
-/**
- * Runs `fn` in a transaction. Transactions need a replica set, so production refuses to run without one.
- * A plain local mongod still works in development, but without the all-or-nothing guarantee.
- */
-export async function withTransaction<T>(fn: (session: ClientSession | undefined) => Promise<T>): Promise<T> {
+/** Saves everything in `fn` together or not at all. MongoDB may run `fn` again, so it must only change the database. */
+export async function withTransaction<T>(fn: (session: ClientSession) => Promise<T>): Promise<T> {
   await connectDatabase();
   if (!(await canTransact())) {
-    if (isProduction) throw new Error("MongoDB must be a replica set: credits and payments need transactions.");
-    return fn(undefined);
+    throw new Error("MongoDB must be a replica set, because credits and payments use transactions. On this computer, start one with: npm run dev:db");
   }
   return mongoose.connection.transaction((session) => fn(session), {
     readConcern: { level: "snapshot" },

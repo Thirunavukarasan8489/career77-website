@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { QueryFilter } from "mongoose";
+import type { ClientSession, QueryFilter } from "mongoose";
 import { isDuplicateKey, op } from "@/config/database";
 import { isProduction } from "@/config/env";
 import { logger } from "@/config/logger";
@@ -15,7 +15,7 @@ export type Jobs = {
   sendReportEmail: { interviewId: string };
   makeReceipt: { orderId: string };
   sendContactEmail: { messageId: string };
-  /** Expired credit holds, monthly renewals, unpaid orders and abandoned interviews. */
+  /** Unpaid orders and abandoned interviews. */
   cleanUp: Record<string, never>;
 };
 export type JobName = keyof Jobs;
@@ -28,11 +28,17 @@ const KEEP_FAILED_MS = 7 * 24 * 3600_000;
 
 const fromNow = (ms: number) => new Date(Date.now() + ms);
 
-/** Saves a job for the worker. Outside production it starts at once, so no worker is needed there. */
-export async function addJob<N extends JobName>(name: N, payload: Jobs[N], uniqueKey?: string): Promise<void> {
+/**
+ * Saves a job for the worker. With a session, the job exists only if the rest of the transaction is saved too.
+ * Outside production it starts at once, so no worker is needed there.
+ */
+export async function addJob<N extends JobName>(name: N, payload: Jobs[N], { uniqueKey, session }: { uniqueKey?: string; session?: ClientSession } = {}): Promise<void> {
   try {
-    const job = await PortalJob.create({ name, payload, uniqueKey });
-    if (!isProduction) void runUntilDone(job._id);
+    const [job] = await PortalJob.create([{ name, payload, uniqueKey }], { session });
+    if (isProduction || !job) return;
+    const start = () => void runUntilDone(job._id);
+    if (session) session.once("ended", start); // after the transaction, because nobody can see the job before
+    else start();
   } catch (err) {
     if (!uniqueKey || !isDuplicateKey(err)) throw err; // with a key, another server was first
   }

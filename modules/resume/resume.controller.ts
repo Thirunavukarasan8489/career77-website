@@ -1,17 +1,19 @@
 import "server-only";
-import { isDuplicateKey, isObjectId, op } from "@/config/database";
+import type { ClientSession } from "mongoose";
+import { isObjectId, op, withTransaction } from "@/config/database";
 import { Resume, type ResumeDoc } from "./resume.model";
 import { ResumeVersion, SECTION_KEYS, type ResumeContent, type ResumeVersionDoc, type SectionKey } from "./resume-version.model";
 import { env } from "@/config/env";
 import { addJob } from "@/jobs/job-queue";
 import { assertAiConsent } from "@/modules/candidate/candidate-consent";
-import { reserve, reverse } from "@/modules/credit/credit.controller";
+import { createOnce } from "@/modules/credit/create-once";
+import { getCreditCost } from "@/modules/credit/credit-costs";
+import { reserveCredits } from "@/modules/credit/credit-ledger";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
 import { logger } from "@/config/logger";
 import { getRoleSkills } from "@/modules/skill/target-roles";
 import { deleteFile, getDownloadUrl, getFileSize, getUploadUrl } from "@/utils/storage";
-import { getCost } from "@/modules/subscription/plans";
 import { replaceLine } from "./resume-review";
 import { RESUME_TYPES } from "./resume.schema";
 import { overallScore, scoreSections, sectionNote } from "./resume-score";
@@ -24,8 +26,8 @@ export async function createUpload(candidateId: string, f: { fileName: string; c
   return { resumeId: String(doc._id), url: await getUploadUrl(storageKey, f.contentType, f.size), contentType: f.contentType };
 }
 
-/** Called once the browser has finished uploading. Holds the credits and queues the work. */
-export async function confirmUpload(candidateId: string, resumeId: string, key: string): Promise<{ status: string }> {
+/** Called once the browser has finished uploading. Holds the credits and queues the work, once for each upload. */
+export async function confirmUpload(candidateId: string, resumeId: string): Promise<{ status: string }> {
   if (!isObjectId(resumeId)) throw notFound();
   const doc = await Resume.findOne({ _id: resumeId, candidateId }).lean<ResumeDoc>();
   if (!doc) throw notFound();
@@ -33,15 +35,13 @@ export async function confirmUpload(candidateId: string, resumeId: string, key: 
   await assertAiConsent(candidateId);
   if ((await getFileSize(doc.storageKey)) !== doc.size) throw new AppError(409, "UPLOAD_INCOMPLETE", "The upload didn't finish. Please try again.");
 
-  const { reservationId } = await reserve({ candidateId, amount: await getCost("resume_analysis"), reason: "Resume analysis", key: `resume:${resumeId}:${key}` });
-  const claimed = await Resume.updateOne({ _id: resumeId, candidateId, status: "awaiting_upload" }, { $set: { status: "processing", reservationId } });
-  if (!claimed.modifiedCount) {
-    // Another request got here first. Give back this hold unless it is the one in use.
-    const now = await Resume.findById(resumeId).select("reservationId status").lean();
-    if (now?.reservationId !== reservationId) await reverse(reservationId, "duplicate_request");
-    return { status: now?.status ?? "processing" };
-  }
-  await addJob("readResume", { resumeId });
+  const credits = await getCreditCost("resume_analysis");
+  await withTransaction(async (session) => {
+    const claimed = await Resume.updateOne({ _id: resumeId, candidateId, status: "awaiting_upload" }, { $set: { status: "processing" } }, { session });
+    if (!claimed.modifiedCount) return; // another request was first
+    await reserveCredits({ candidateId, credits, jobId: resumeId, description: "Resume review" }, session);
+    await addJob("readResume", { resumeId }, { session });
+  });
   return { status: "processing" };
 }
 
@@ -52,36 +52,24 @@ export async function getResumeStatus(candidateId: string, resumeId: string) {
   return { status: doc.status, failure: doc.failure ?? null };
 }
 
-/** Version numbers are unique per person. Two workers racing for one simply try the next number. */
-export async function addVersion(v: Pick<ResumeVersionDoc, "candidateId" | "resumeId" | "label" | "content"> & Partial<ResumeVersionDoc>): Promise<string> {
-  for (let i = 0; i < 5; i++) {
-    const last = await ResumeVersion.findOne({ candidateId: v.candidateId }).sort({ number: -1 }).select("number").lean();
-    try {
-      return String((await ResumeVersion.create({ ...v, number: (last?.number ?? 0) + 1 }))._id);
-    } catch (err) {
-      if (!isDuplicateKey(err)) throw err;
-    }
-  }
-  throw new Error("could not number the resume version");
+/** Saves a version with the next number. Two at once can't get the same one: MongoDB runs the second transaction again. */
+export async function addVersion(v: Pick<ResumeVersionDoc, "candidateId" | "resumeId" | "label" | "content"> & Partial<ResumeVersionDoc>, session: ClientSession): Promise<string> {
+  const last = await ResumeVersion.findOne({ candidateId: v.candidateId }).sort({ number: -1 }).select("number").session(session).lean();
+  const [version] = await ResumeVersion.create([{ ...v, number: (last?.number ?? 0) + 1 }], { session });
+  if (!version) throw new Error("resume version not saved");
+  return String(version._id);
 }
 
 export async function createTailored(candidateId: string, role: string, key: string): Promise<string> {
   await assertAiConsent(candidateId);
   const base = await ResumeVersion.findOne({ candidateId, status: "ready" }).sort({ number: -1 }).lean<ResumeVersionDoc>();
   if (!base) throw new AppError(409, "NO_RESUME", "Upload a resume first.");
-  const { reservationId, reused } = await reserve({ candidateId, amount: await getCost("resume_analysis"), reason: `Resume tailored for ${role}`, key: `tailor:${key}` });
-  if (reused) {
-    const made = await ResumeVersion.findOne({ candidateId, reservationId }).select("_id").lean();
-    if (made) return String(made._id);
-  }
-  try {
-    const id = await addVersion({ candidateId: base.candidateId, resumeId: base.resumeId, label: `Tailored for ${role}`, targetRole: role, status: "processing", reservationId, content: base.content, facts: base.facts });
-    await addJob("reviewResume", { versionId: id });
-    return id;
-  } catch (err) {
-    await reverse(reservationId, "could_not_start");
-    throw err;
-  }
+  const credits = await getCreditCost("resume_tailoring");
+  return createOnce(candidateId, `tailor:${key}`, async (_id, session) => {
+    await reserveCredits({ candidateId, credits, jobId: _id, description: "Resume for a role" }, session);
+    await addVersion({ _id, candidateId: base.candidateId, resumeId: base.resumeId, label: `Tailored for ${role}`, targetRole: role, status: "processing", creditJobId: _id, content: base.content, facts: base.facts }, session);
+    await addJob("reviewResume", { versionId: String(_id) }, { session });
+  });
 }
 
 async function load(candidateId: string, versionId: string) {

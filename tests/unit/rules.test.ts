@@ -14,6 +14,8 @@ import { checkResumeFile } from "@/modules/resume/resume-file";
 import { keepOnlyCopied, parseByHeadings } from "@/modules/resume/resume-parser";
 import { overallScore, scoreSections } from "@/modules/resume/resume-score";
 import { addMonth } from "@/modules/subscription/subscription.controller";
+import { formatIndiaMonth } from "@/lib/format";
+import { checkTestDatabase } from "@/scripts/test-data";
 
 describe("safeNext", () => {
   it("keeps portal pages", () => expect(safeNext("/candidate/reports/1?a=b")).toBe("/candidate/reports/1?a=b"));
@@ -150,4 +152,19 @@ describe("Cashfree signature", () => {
     expect(verifyWebhook(body, old, sign(old), now)).toBe(false);
     expect(verifyWebhook(body, null, null, now)).toBe(false);
   });
+});
+
+describe("months", () => {
+  it("follow the clock in India", () => {
+    expect(formatIndiaMonth(new Date("2027-01-31T18:29:59Z"))).toBe("2027-01");
+    expect(formatIndiaMonth(new Date("2027-01-31T18:30:00Z"))).toBe("2027-02");
+  });
+});
+
+describe("test data", () => {
+  it.each(["mongodb://127.0.0.1:27018/career77-website?replicaSet=rs0", "mongodb://localhost/career77-website", "mongodb://127.0.0.1:1,localhost:2/test"])("is allowed for %s", (uri) => expect(() => checkTestDatabase(uri)).not.toThrow());
+  it.each([
+    "mongodb://127.0.0.1:27017/career77_dev", "mongodb://localhost:27017/career77_production?x=1", "mongodb+srv://user:pw@cluster.example.net/career77-website", "mongodb://db.example.net:27017/test",
+    "mongodb://127.0.0.1:1,db.example.net:2/test", "mongodb://localhost:pw@db.example.net/test", "mongodb://127.0.0.1:27017", "", undefined,
+  ])("is refused for %s", (uri) => expect(() => checkTestDatabase(uri)).toThrow());
 });

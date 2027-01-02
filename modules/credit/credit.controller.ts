@@ -1,69 +1,25 @@
 import "server-only";
-import { withTransaction, op } from "@/config/database";
-import { CreditLedger, type LedgerType } from "./credit-ledger.model";
-import { IdempotencyKey } from "./idempotency-key.model";
-import { AppError } from "@/utils/errors";
-import { logger } from "@/config/logger";
-import { lockCandidateLedger, postCredit, sumBalance } from "./credit-ledger";
+import { op } from "@/config/database";
+import { CreditBalance } from "./credit-balance.model";
+import { CreditBatch } from "./credit-batch.model";
+import { CreditLedgerEntry, type CreditEntryType } from "./credit-ledger-entry.model";
 
-export const getBalance = (candidateId: string): Promise<number> => sumBalance(candidateId);
-
-/** Holds credits before an AI step. The same key returns the same reservation, so a retry never charges twice. */
-export async function reserve(opts: { candidateId: string; amount: number; reason: string; key: string; holdMin?: number }): Promise<{ reservationId: string; reused: boolean }> {
-  const { candidateId, amount, reason, key, holdMin = 30 } = opts;
-  if (!Number.isInteger(amount) || amount < 0) throw new Error("invalid credit amount");
-  return withTransaction(async (session) => {
-    await lockCandidateLedger(candidateId, session);
-    const existing = await IdempotencyKey.findOne({ key, candidateId }).session(session ?? null).lean();
-    if (existing) return { reservationId: String(existing.result.reservationId), reused: true };
-
-    if ((await sumBalance(candidateId, session)) < amount) {
-      throw new AppError(402, "INSUFFICIENT_CREDITS", "You don't have enough credits for this.");
-    }
-    const [entry] = await CreditLedger.create(
-      [{ candidateId, type: "ai_consumption", amount: -amount, status: "reserved", reason, expiresAt: new Date(Date.now() + holdMin * 60_000) }],
-      { session },
-    );
-    if (!entry) throw new Error("ledger write failed");
-    const reservationId = String(entry._id);
-    await IdempotencyKey.create([{ key, candidateId, result: { reservationId } }], { session });
-    return { reservationId, reused: false };
-  });
+/** `available` can be used now. `held` is kept for work that is running. */
+export async function getCreditBalance(candidateId: string): Promise<{ available: number; held: number }> {
+  const row = await CreditBalance.findOne({ candidateId }).select("balance held").lean();
+  return row ? { available: row.balance - row.held, held: row.held } : { available: 0, held: 0 };
 }
 
-/** The AI step worked: make the reservation final. */
-export async function settle(reservationId: string): Promise<void> {
-  const row = await CreditLedger.findOneAndUpdate({ _id: reservationId, status: "reserved" }, { $set: { status: "posted", settledAt: new Date() } }).lean();
-  if (!row) logger.warn({ reservationId }, "settle found no open reservation");
+/** The next credits that end, so that nobody loses them by surprise. */
+export async function findNextEndingCredits(candidateId: string): Promise<{ credits: number; at: string } | null> {
+  const batch = await CreditBatch.findOne({ candidateId, remainingCredits: op({ $gt: 0 }), expiresAt: op({ $gt: new Date() }) }).sort({ expiresAt: 1 }).lean();
+  return batch?.expiresAt ? { credits: batch.remainingCredits, at: batch.expiresAt.toISOString() } : null;
 }
 
-/** The AI step failed for an eligible reason: the candidate gets the credits back. */
-export async function reverse(reservationId: string, why: string): Promise<boolean> {
-  const row = await CreditLedger.findOneAndUpdate(
-    { _id: reservationId, status: "reserved" },
-    { $set: { status: "reversed", reversedAt: new Date(), reversalReason: why } },
-  ).lean();
-  return Boolean(row);
-}
+export type CreditEntryRow = { id: string; at: string; type: CreditEntryType; description: string; credits: number };
 
-export async function reverseExpired(now = new Date()): Promise<number> {
-  const rows = await CreditLedger.find({ status: "reserved", expiresAt: op({ $lt: now }) }).select("_id").limit(500).lean();
-  let n = 0;
-  for (const r of rows) if (await reverse(String(r._id), "timed_out")) n++;
-  return n;
-}
-
-export async function grant(entry: { candidateId: string; type: LedgerType; amount: number; reason: string; sourceKey: string }): Promise<void> {
-  if (entry.amount <= 0) return;
-  await withTransaction((session) => postCredit(entry, session));
-}
-
-export type LedgerRow = { id: string; at: string; reason: string; amount: number; status: "reserved" | "posted" | "reversed" };
-
-export async function listLedger(candidateId: string, page = 1, size = 20): Promise<{ rows: LedgerRow[]; hasMore: boolean }> {
-  const rows = await CreditLedger.find({ candidateId }).sort({ createdAt: -1 }).skip((page - 1) * size).limit(size + 1).lean();
-  return {
-    rows: rows.slice(0, size).map((r) => ({ id: String(r._id), at: r.createdAt.toISOString(), reason: r.reason, amount: r.amount, status: r.status })),
-    hasMore: rows.length > size,
-  };
+/** The history for the candidate. Held credits are left out, because they are shown with the balance. */
+export async function listCreditEntries(candidateId: string, limit = 15): Promise<CreditEntryRow[]> {
+  const rows = await CreditLedgerEntry.find({ candidateId, type: op({ $ne: "reserved" }) }).sort({ createdAt: -1, _id: -1 }).limit(limit).lean();
+  return rows.map((r) => ({ id: String(r._id), at: r.createdAt.toISOString(), type: r.type, description: r.description, credits: r.balanceChange }));
 }

@@ -14,7 +14,8 @@
     "build:worker": "node scripts/build-worker.mjs",
     "worker": "node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/jobs/job-worker.js",
     "db:indexes": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/database.js indexes",
-    "db:seed": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/database.js seed"
+    "db:seed": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/database.js seed",
+    "db:test-data": "npm run build:worker && node --env-file-if-exists=.env --env-file-if-exists=.env.local dist/scripts/database.js test-data"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",

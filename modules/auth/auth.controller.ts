@@ -12,7 +12,7 @@ import { otpEmail, otpSms } from "@/modules/notification/message-templates";
 import { AppError } from "@/utils/errors";
 import { logger } from "@/config/logger";
 import { clientIp, visitorAddress } from "@/middleware/rate-limit";
-import { startFreePlan } from "@/modules/subscription/subscription.controller";
+import { giveSignUpCredits } from "@/modules/credit/sign-up-credits";
 import { checkCode, clearCodeWait, createChallenge, getChallenge, isKnownDevice, createCode, limitCodes, makeDeviceMark, type Challenge } from "./otp";
 import { parseIdentifier, type sendOtpSchema } from "./auth.schema";
 import { createSession, type Tokens } from "./session";
@@ -102,7 +102,7 @@ async function createCandidate(c: Challenge): Promise<CandidateDoc> {
     );
     if (!doc) throw new Error("account not created");
     await saveSignUpConsents(String(doc._id), c, session);
-    await startFreePlan(String(doc._id), session);
+    await giveSignUpCredits(doc, session);
     return doc.toObject<CandidateDoc>();
   });
   await recordActivity("auth.signup", String(created._id), { channel: c.channel });

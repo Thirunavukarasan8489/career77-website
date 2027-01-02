@@ -1,17 +1,17 @@
 import "server-only";
-import { isDuplicateKey, isObjectId, op } from "@/config/database";
+import { isObjectId, op, withTransaction } from "@/config/database";
 import { Interview, type InterviewDoc, type RoundKey, type Turn } from "./interview.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
 import { env } from "@/config/env";
 import { addJob } from "@/jobs/job-queue";
 import { assertAiConsent, getConsent } from "@/modules/candidate/candidate-consent";
-import { reserve, reverse } from "@/modules/credit/credit.controller";
+import { createOnce } from "@/modules/credit/create-once";
+import { getInterviewCost } from "@/modules/credit/credit-costs";
+import { hasHeldCredits, reserveCredits, returnCredits } from "@/modules/credit/credit-ledger";
 import { findLatestResume } from "@/modules/resume/resume.controller";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
-import { getCost } from "@/modules/subscription/plans";
-import { assertVoicePlan } from "@/modules/subscription/subscription.controller";
-import { getOpenTurn, getNextStep, INTERVIEW_TYPES, getTimeLeftMs, ROUND_LABEL, type Step } from "./interview-rules";
+import { countAnsweredRounds, getOpenTurn, getNextStep, INTERVIEW_TYPES, getTimeLeftMs, ROUND_LABEL, type Step } from "./interview-rules";
 import { getPreparedQuestion, writeQuestion } from "./interview-questions";
 
 export const isVoiceAvailable = () => env.VOICE_PROVIDER !== "none";
@@ -44,35 +44,24 @@ export async function createInterview(
   key: string,
 ): Promise<{ id: string }> {
   await assertAiConsent(candidateId);
-  if (input.mode === "voice") {
-    if (!isVoiceAvailable()) throw new AppError(503, "VOICE_UNAVAILABLE", "Voice interviews aren't open yet. You can start in text now.");
-    await assertVoicePlan(candidateId);
-  }
+  const isVoice = input.mode === "voice";
+  if (isVoice && !isVoiceAvailable()) throw new AppError(503, "VOICE_UNAVAILABLE", "Voice interviews aren't open yet. You can start in text now.");
   const plan = INTERVIEW_TYPES[input.type];
-  // The hold lasts longer than the interview plus pauses, so a slow finish does not lose it.
-  const { reservationId } = await reserve({
-    candidateId, key: `interview:${key}`, holdMin: plan.durationMin + 90,
-    amount: await getCost(input.mode === "voice" ? "interview_voice" : "interview_text"),
-    reason: `${input.role} · ${input.mode === "voice" ? "Voice" : "Text"} interview`,
-  });
-  const resume = await findLatestResume(candidateId);
+  const [cost, resume, recording] = await Promise.all([getInterviewCost(input.type, input.mode), findLatestResume(candidateId), isVoice && getConsent(candidateId, "voice_recording")]);
   const round = plan.rounds[0] ?? "introduction";
   const now = new Date();
   const first: Turn = { id: newId(), round, followUp: false, question: getPreparedQuestion(round, false, input.role, []), askedAt: now };
-  try {
-    const doc = await Interview.create({
-      candidateId, ...input, rounds: [...plan.rounds], durationMin: plan.durationMin, startedAt: now, turns: [first], reservationId,
-      resumeVersionId: resume?._id, recording: input.mode === "voice" && (await getConsent(candidateId, "voice_recording")),
-    });
-    return { id: String(doc._id) };
-  } catch (err) {
-    if (isDuplicateKey(err)) {
-      const same = await Interview.findOne({ reservationId, candidateId }).select("_id").lean();
-      if (same) return { id: String(same._id) };
-    }
-    await reverse(reservationId, "could_not_start");
-    throw err;
-  }
+  const id = await createOnce(candidateId, `interview:${key}`, async (_id, session) => {
+    await reserveCredits({ candidateId, credits: cost.total, jobId: _id, description: isVoice ? "Voice interview" : "Text interview" }, session);
+    await Interview.create(
+      [{
+        _id, candidateId, ...input, rounds: [...plan.rounds], durationMin: plan.durationMin, startedAt: now, turns: [first],
+        creditsPerRound: cost.perRound, creditsForReport: cost.report, resumeVersionId: resume?._id, recording,
+      }],
+      { session },
+    );
+  });
+  return { id };
 }
 
 async function findOwnInterview(candidateId: string, id: string): Promise<InterviewDoc> {
@@ -98,6 +87,11 @@ export async function answerTurn(candidateId: string, id: string, input: { turnI
   const before = await findOwnInterview(candidateId, id);
   if (before.status !== "live") throw new AppError(409, "INTERVIEW_ENDED", "This interview has ended.");
   if (before.pausedAt) throw new AppError(409, "INTERVIEW_PAUSED", "Resume the interview to answer.");
+  // The admin worker returns credits that were held for hours. An interview can't go on without them.
+  if (!(await hasHeldCredits(before._id))) {
+    await endInterview(candidateId, id);
+    throw new AppError(409, "INTERVIEW_ENDED", "This interview was open for too long and has ended. Your credits are back.");
+  }
   const open = getOpenTurn(before.turns);
   const last = before.turns[before.turns.length - 1];
   const now = new Date();
@@ -158,17 +152,20 @@ export async function controlInterview(candidateId: string, id: string, action: 
   return getInterview(candidateId, id);
 }
 
-/** Ends once. With no answers there is nothing to report, so the credits go straight back. */
+/** Ends once. Without an answer, or without held credits, there is no report and nothing is charged. */
 export async function endInterview(candidateId: string, id: string): Promise<{ status: string }> {
   const doc = await findOwnInterview(candidateId, id);
   if (doc.status !== "live") return { status: doc.status };
-  const answered = doc.turns.some((t) => t.answer !== undefined);
-  const status = answered ? "processing" : "cancelled";
-  const res = await Interview.updateOne({ _id: id, candidateId, status: "live" }, { $set: { status, endedAt: new Date(), pausedAt: null } });
-  if (!res.modifiedCount) return { status: (await findOwnInterview(candidateId, id)).status };
-  if (answered) await addJob("writeReport", { interviewId: id });
-  else await reverse(doc.reservationId, "no_answers");
-  return { status };
+  const canReport = countAnsweredRounds(doc.turns) > 0 && (await hasHeldCredits(doc._id));
+  const status = canReport ? "processing" : "cancelled";
+  const isEnded = await withTransaction(async (session) => {
+    const res = await Interview.updateOne({ _id: id, candidateId, status: "live" }, { $set: { status, endedAt: new Date(), pausedAt: null } }, { session });
+    if (!res.modifiedCount) return false;
+    if (canReport) await addJob("writeReport", { interviewId: id }, { session });
+    else await returnCredits(id, session);
+    return true;
+  });
+  return { status: isEnded ? status : (await findOwnInterview(candidateId, id)).status };
 }
 
 /** Closes interviews whose tab was shut. Run by the maintenance job. */

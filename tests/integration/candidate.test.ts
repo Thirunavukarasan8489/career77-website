@@ -1,6 +1,7 @@
 import { readdir } from "node:fs/promises";
 import PDFDocument from "pdfkit";
-import { describe, expect, it, vi } from "vitest";
+import { Types } from "mongoose";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Interview } from "@/modules/interview/interview.model";
 import { Payment } from "@/modules/payment/payment.model";
 import { Report } from "@/modules/report/report.model";
@@ -8,9 +9,12 @@ import { Resume } from "@/modules/resume/resume.model";
 import { ResumeVersion } from "@/modules/resume/resume-version.model";
 import { Candidate } from "@/modules/candidate/candidate.model";
 import { makeResumePdf } from "@/jobs/make-resume-pdf.job";
+import { readResume } from "@/jobs/read-resume.job";
+import { writeReport } from "@/jobs/write-report.job";
+import * as builder from "@/modules/report/build-report";
+import * as parser from "@/modules/resume/resume-parser";
 import { recordConsent } from "@/modules/candidate/candidate-consent";
 import { deleteAccount, exportData } from "@/modules/candidate/candidate.controller";
-import { getBalance, grant } from "@/modules/credit/credit.controller";
 import { getReport } from "@/modules/report/report.controller";
 import { answerTurn, closeAbandonedInterviews, continueInterview, controlInterview, createInterview, endInterview, getInterview } from "@/modules/interview/interview.controller";
 import { getPayment, getReceiptUrl } from "@/modules/payment/payment.controller";
@@ -19,14 +23,17 @@ import { addWeakSkills, completeLesson, getRoadmap, submitQuiz } from "@/modules
 import { getSkillProgress } from "@/modules/skill/skill.controller";
 import { saveLocalFile } from "@/utils/storage";
 import { getTrainingModule } from "@/modules/training/training.controller";
-import { code, makeCandidate, status, withDatabase } from "./helpers";
+import { addTestData } from "@/scripts/test-data";
+import { code, expectEqualCredits, findAvailable, giveTestCredits, makeCandidate, status, withDatabase } from "./helpers";
 
 withDatabase();
+beforeAll(async () => void (await addTestData()));
+afterEach(expectEqualCredits);
 
 async function person() {
   const u = await makeCandidate();
   await recordConsent(u.id, "ai_processing", true, "sign_up");
-  await grant({ candidateId: u.id, type: "purchase", amount: 100, reason: "test", sourceKey: `s:${u.id}` });
+  await giveTestCredits(u.id, 300);
   return u;
 }
 
@@ -44,7 +51,7 @@ async function upload(candidateId: string, file: Buffer) {
   const { resumeId } = await createUpload(candidateId, { fileName: "cv.pdf", contentType: "application/pdf", size: file.length });
   const doc = await Resume.findById(resumeId).lean();
   await saveLocalFile(doc!.storageKey, file);
-  await confirmUpload(candidateId, resumeId, "first");
+  await confirmUpload(candidateId, resumeId);
   return resumeId;
 }
 const settled = (id: string, resumeId: string) => vi.waitFor(async () => expect((await getResumeStatus(id, resumeId)).status).not.toBe("processing"), { timeout: 15_000, interval: 100 });
@@ -53,10 +60,10 @@ describe("resume", () => {
   it("goes from upload to review, edits and PDF, and charges once", async () => {
     const { id } = await person();
     const resumeId = await upload(id, await makePdf());
-    await confirmUpload(id, resumeId, "first"); // a double click
+    await confirmUpload(id, resumeId); // a double click
     await settled(id, resumeId);
     expect(await getResumeStatus(id, resumeId)).toEqual({ status: "ready", failure: null });
-    await vi.waitFor(async () => expect(await getBalance(id)).toBe(95));
+    await vi.waitFor(async () => expect(await findAvailable(id)).toBe(290));
 
     const v = (await getVersion(id, (await listVersions(id))[0]!.id))!;
     expect(v.content.name).toBe("Priya Kumar");
@@ -77,7 +84,7 @@ describe("resume", () => {
     const resumeId = await upload(id, Buffer.from("this is not a pdf at all"));
     await settled(id, resumeId);
     expect((await getResumeStatus(id, resumeId)).status).toBe("failed");
-    await vi.waitFor(async () => expect(await getBalance(id)).toBe(100));
+    await vi.waitFor(async () => expect(await findAvailable(id)).toBe(300));
   });
   it("needs AI consent", async () => {
     const { id } = await makeCandidate();
@@ -87,6 +94,35 @@ describe("resume", () => {
 
 /** Names of the files that are really stored for this person. */
 const stored = (kind: "exports" | "resumes", candidateId: string) => readdir(`.data/storage/${kind}/${candidateId}`).catch(() => [] as string[]);
+
+describe("an account that is deleted while a job runs", () => {
+  it("gets no resume version afterwards", async () => {
+    const { id } = await person();
+    const parsed = await parser.parseResume(LINES.join("\n"));
+    vi.spyOn(parser, "parseResume").mockImplementationOnce(async () => {
+      await deleteAccount(id);
+      return parsed;
+    });
+    const resume = await Resume.create({ candidateId: id, fileName: "cv.pdf", contentType: "application/pdf", size: 1, storageKey: `resumes/${id}/a.pdf`, status: "processing" });
+    await saveLocalFile(resume.storageKey, await makePdf());
+    await readResume({ resumeId: String(resume._id) });
+    expect((await Candidate.findById(id).lean())?.status).toBe("deleted");
+    expect(await ResumeVersion.countDocuments({ candidateId: id })).toBe(0);
+  });
+  it("gets no report afterwards", async () => {
+    const { id } = await person();
+    const { id: interviewId } = await createInterview(id, { role: "Data Analyst", level: "mid", mode: "text", type: "hr" }, "gone");
+    const doc = (await Interview.findByIdAndUpdate(interviewId, { $set: { status: "processing", "turns.0.answer": "Hello" } }, { returnDocument: "after" }).lean())!;
+    const built = await builder.buildReport(doc as never);
+    vi.spyOn(builder, "buildReport").mockImplementationOnce(async () => {
+      await deleteAccount(id);
+      return built;
+    });
+    await writeReport({ interviewId });
+    expect(await Report.countDocuments({ candidateId: id })).toBe(0);
+    expect(await findAvailable(id)).toBe(300);
+  });
+});
 
 describe("files that are left behind", () => {
   async function exported() {
@@ -146,7 +182,7 @@ describe("interview", () => {
     const { id } = await person();
     const [a, b] = await Promise.all([createInterview(id, input, "key-1"), createInterview(id, input, "key-1")]);
     expect(a.id).toBe(b.id);
-    expect(await getBalance(id)).toBe(85);
+    expect(await findAvailable(id)).toBe(30);
 
     let view = await getInterview(id, a.id);
     const firstTurn = view.turnId!;
@@ -158,7 +194,7 @@ describe("interview", () => {
     expect(await code(answerTurn(id, a.id, { turnId: firstTurn, answer: "again", spoken: false }))).toBe("INTERVIEW_ENDED");
     await vi.waitFor(async () => expect((await getInterview(id, a.id)).status).toBe("complete"), { timeout: 10_000 });
     expect(await Report.countDocuments({ candidateId: id })).toBe(1);
-    expect(await getBalance(id)).toBe(85);
+    expect(await findAvailable(id)).toBe(30);
 
     const report = await getReport(id, (await getInterview(id, a.id)).reportId!);
     expect(report.items).toHaveLength(6);
@@ -180,11 +216,11 @@ describe("interview", () => {
     const { id } = await person();
     const { id: iv } = await createInterview(id, input, "key-3");
     expect(await endInterview(id, iv)).toEqual({ status: "cancelled" });
-    expect(await getBalance(id)).toBe(100);
+    expect(await findAvailable(id)).toBe(300);
     const { id: open } = await createInterview(id, input, "key-4");
     await closeAbandonedInterviews(new Date(Date.now() + 31 * 60_000));
     expect((await getInterview(id, open)).status).toBe("cancelled");
-    expect(await getBalance(id)).toBe(100);
+    expect(await findAvailable(id)).toBe(300);
   });
   it("does not accept answers while paused", async () => {
     const { id } = await person();
@@ -195,7 +231,7 @@ describe("interview", () => {
   it("refuses voice on the server while no provider is set", async () => {
     const { id } = await person();
     expect(await code(createInterview(id, { ...input, mode: "voice" }, "key-6"))).toBe("VOICE_UNAVAILABLE");
-    expect(await getBalance(id)).toBe(100);
+    expect(await findAvailable(id)).toBe(300);
   });
 });
 
@@ -208,11 +244,11 @@ describe("other people's data", () => {
     const resume = String((await Resume.findOne({ candidateId: a.id }).lean())!._id);
     const { id: iv } = await createInterview(a.id, { role: "Data Analyst", level: "mid", mode: "text", type: "hr" }, "key-7");
     const report = await Report.create({ candidateId: a.id, interviewId: iv, role: "x", mode: "text", type: "hr", durationMin: 1, overall: 5, headline: "x", rounds: [], items: [], metrics: { wpm: null, words: 0, fillers: 0, topFiller: null, topFillerCount: 0 }, skills: [] });
-    await Payment.create({ candidateId: a.id, orderId: "mine", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid", invoiceKey: "invoices/x.pdf" });
+    await Payment.create({ candidateId: a.id, orderId: "mine", planId: new Types.ObjectId(), planKey: "plus", planName: "Plus", amountPaise: 100, credits: 1, status: "paid", invoiceKey: "invoices/x.pdf" });
     const turnId = (await getInterview(a.id, iv)).turnId!;
 
     const tries = [
-      getResumeStatus(b.id, resume), confirmUpload(b.id, resume, "x"), decideSuggestion(b.id, version, "x", { action: "accept" }), answerMissing(b.id, version, "x", "hello"),
+      getResumeStatus(b.id, resume), confirmUpload(b.id, resume), decideSuggestion(b.id, version, "x", { action: "accept" }), answerMissing(b.id, version, "x", "hello"),
       requestPdf(b.id, version), getPdf(b.id, version), getInterview(b.id, iv), answerTurn(b.id, iv, { turnId, answer: "hi", spoken: false }), endInterview(b.id, iv), controlInterview(b.id, iv, "pause"),
       getReport(b.id, String(report._id)), addWeakSkills(b.id, String(report._id)), getPayment(b.id, "mine"), getReceiptUrl(b.id, "mine"), getReport(b.id, "not-an-id"),
     ];
@@ -239,11 +275,11 @@ describe("account", () => {
   it("exports everything and then deletes content and identity", async () => {
     const a = await person();
     await settled(a.id, await upload(a.id, await makePdf()));
-    await Payment.create({ candidateId: a.id, orderId: "kept", planCode: "plus", planName: "Plus", kind: "plan", amountPaise: 100, credits: 1, status: "paid" });
+    await Payment.create({ candidateId: a.id, orderId: "kept", planId: new Types.ObjectId(), planKey: "plus", planName: "Plus", amountPaise: 100, credits: 1, status: "paid" });
     const data = await exportData(a.id);
     expect(data.profile?.email).toBe(a.candidate.email);
     expect(data.resumeVersions).toHaveLength(1);
-    expect(JSON.stringify(data)).not.toMatch(/tokenHash|storageKey|reservationId|tokenVersion/);
+    expect(JSON.stringify(data)).not.toMatch(/tokenHash|storageKey|creditJobId|idempotencyKey|tokenVersion/);
 
     await deleteAccount(a.id);
     expect(await ResumeVersion.countDocuments({ candidateId: a.id })).toBe(0);

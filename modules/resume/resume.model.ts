@@ -12,7 +12,6 @@ export interface ResumeDoc {
   storageKey: string;
   status: ResumeStatus;
   failure?: string;
-  reservationId?: string;
   createdAt: Date;
 }
 
@@ -25,7 +24,6 @@ const schema = new Schema<ResumeDoc>(
     storageKey: { type: String, required: true },
     status: { type: String, enum: ["awaiting_upload", "processing", "ready", "failed"], default: "awaiting_upload" },
     failure: String,
-    reservationId: String,
   },
   { timestamps: true, collection: "resumes" },
 );

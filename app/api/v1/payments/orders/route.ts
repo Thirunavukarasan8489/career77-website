@@ -3,5 +3,5 @@ import { startOrder } from "@/modules/payment/payment.controller";
 import { apiRoute } from "@/middleware/api-route";
 
 export const POST = apiRoute({ auth: "required", body: createOrderSchema, limit: { key: "order", max: 10, windowSec: 3600, by: "candidate" } }, ({ session, body }) =>
-  startOrder(session.candidate, body.planCode, body.phone),
+  startOrder(session.candidate, body.planKey, body.phone),
 );

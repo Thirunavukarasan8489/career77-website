@@ -12,7 +12,7 @@ export function drawReceiptPdf(p: PaymentDoc, buyer: string): Promise<Buffer> {
     ["Receipt number", p.orderId],
     ["Date", formatLongDate(p.paidAt ?? p.createdAt)],
     ["Paid by", buyer],
-    ["For", p.kind === "plan" ? `${p.planName} plan, one month` : `${p.planName} credit top-up`],
+    ["For", `${p.planName} plan, one month`],
     ["Credits", String(p.credits)],
     ["Payment reference", p.gatewayPaymentId || "-"],
     ["Amount paid", formatRupees(p.amountPaise)],

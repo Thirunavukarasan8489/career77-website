@@ -63,7 +63,7 @@ Keep these parts as they are. They are right and the steps don't touch them: the
 | B | Clean folders, no `server/` | Done |
 | 1 | Move the portal to `/candidate` | Done |
 | 2 | Candidates, sign-in and consent | Done |
-| 3 | Plans and credits | Open |
+| 3 | Plans and credits | Done |
 | 4 | Payments | Open |
 | 5 | Resumes, interviews, roles and skills | Open |
 | 6 | AI settings and usage | Open |
@@ -106,15 +106,15 @@ Fixed later, in the step that rewrites the area:
 | Problem | Step |
 |---|---|
 | Someone who knows an email can block its sign-in. No daily limit for codes. 10 codes an hour for one internet address are too few for a college or a mobile network | 2 |
-| Free credits with many addresses, such as `name+1@gmail.com` | 2, 3 |
+| Free credits with many addresses, such as `name+1@gmail.com` | 3, done |
 | Sessions are renewed without an end date. Data download and account deletion ask for no new code | 2, 7 |
-| After a failed start, the same request key can give an interview without credits | 3 |
+| After a failed start, the same request key can give an interview without credits | 3, done |
 | The later payment check takes the oldest 100 open orders, so abandoned ones can push out a paid one | 4 |
 | A payment with a wrong amount is only logged | 4 |
-| If the server stops right after a save, before the job is saved, a receipt, resume or report stays "in progress" for ever. Save both in one transaction | 3, 4, 5 |
+| If the server stops right after a save, before the job is saved, a receipt, resume or report stays "in progress" for ever. Save both in one transaction | 3, done for resumes and reports. 4 for receipts |
 | Each interview answer loads the interview three times, and repeated requests can start several AI calls | 5 |
 | Each training page loads all lessons | 5 |
-| A resume that is being read while its account is deleted is saved afterwards. An upload address also works for 5 more minutes | 7 |
+| An upload address still works for 5 minutes after the account is deleted | 7 |
 | Unfinished uploads stay in storage. Contact messages and activity logs are kept for ever | 5, 7 |
 | No hourly or daily limit for AI cost | 6 |
 | `TRUSTED_PROXY_HOPS` must fit the real server, or the limits by address don't work | 9 |
@@ -189,8 +189,6 @@ Limits for sign-in:
 
 ### 3. Plans and credits
 
-The plan for this step is in `docs/step-3-plan.md`.
-
 The admin panel is the only place where plans and prices are made. This app only reads them.
 
 | Now | Becomes |
@@ -218,6 +216,15 @@ The admin panel is the only place where plans and prices are made. This app only
 - **Remove** the sample prices, `plan.voice` and the button "Stop after this month". Nothing renews by itself, so there is nothing to stop.
 - `npm run db:seed` adds only training modules. Plans and costs come from `npm run seed` in `career77-admin`.
 - The pricing page reads the prices again every few minutes (`cacheLife("minutes")`). Done, and `/api/revalidate` is gone.
+
+**As it is built**
+
+- `modules/credit/credit-ledger.ts` is the only file that changes credits, always inside `withTransaction`. The record, its credits and its job are saved together with `addJob(..., { session })`.
+- `createOnce` in `modules/credit/create-once.ts` makes one interview or resume version for each request key.
+- `signUpCredits` is a collection of this app only. It holds a code of each email that had free credits, with `+...` and the dots of Gmail ignored. Deleting an account removes the link to it, and MongoDB removes the code 12 months later. **When the admin worker erases accounts (steps 7 and 8), call `forgetSignUpCredits` there too.**
+- Until step 8 nothing ends plans or credits, because the admin worker does that.
+- `npm run db:test-data` adds invented plans, packs and costs, only to an empty database on this computer.
+- Only the month can be bought so far. Yearly plans and credit packs follow in step 4.
 
 **Done when** for each candidate the balance, the sum of the ledger and the sum of the batches are equal, also after two requests at once.
 
@@ -335,7 +342,7 @@ Look for the candidate's status, not for the status of the request. The admin wo
 
 1. Search for the old names. `users`, `plans`, `payments`, `webhookEvents`, `creditLedger`, `interviews`, `consents` and `auditLogs` must not be a collection of this app any more.
 2. Set `autoIndex: false` also in development. `db:indexes` creates only the indexes of this app's own collections: `sessions`, `resumeVersions`, `reports`, `roadmaps`, `notifications`, `trainingModules`, `idempotencyKeys`, `contactMessages` and `candidateActivityLogs`.
-3. Use a new, empty MongoDB replica set and put the same `MONGODB_URI` into both apps. Remove the check `ADMIN_DATABASE` in the environment file, which refuses the admin's database until now.
+3. Use a new, empty MongoDB replica set and put the same `MONGODB_URI` into both apps. Remove the check `ADMIN_DATABASE` in `config/database.ts`, which refuses the admin's database until now.
    Both apps keep their jobs in this database, each in its own collection: `portalJobs` here, `backgroundJobs` in the admin. Neither runs the jobs of the other.
 4. Run `npm run seed` in `career77-admin`, then `npm run db:indexes` and `npm run db:seed` here.
 5. In the admin panel, publish a plan, a role and the credit costs. Turn on the AI features.
@@ -390,11 +397,12 @@ Ask before the step that needs the answer.
 
 | Question | Needed for | Suggestion |
 |---|---|---|
-| Prices, credits for each plan, and credit costs | Step 3 | The admin panel has drafts |
+| Prices, credits for each plan, and credit costs | Before launch | The admin panel has drafts |
+| The privacy policy must say that a code of the email is kept for 12 months after an account is deleted, so that free credits are given only once | Before launch | A lawyer checks the sentence |
 | A candidate pays for the same plan before it ends. When does the new month start? | Step 4 | After the current one, so no paid days are lost |
 | Legal business name, GSTIN and SAC code | Step 4 | Without them only a receipt is possible, not a tax invoice |
 | Do training lessons stay in the portal? The client removed them from the admin panel, so nobody can edit them there | Step 5 | Keep the built-in lessons, changed only in the code |
-| A full interview costs up to 270 credits in the drafts, but Free gives 100. What should a new candidate be able to do? | Step 3 | Change the amounts in the admin panel |
+| A full interview costs up to 270 credits in the drafts, but Free gives 100. What should a new candidate be able to do? | Before launch | Change the amounts in the admin panel |
 | An email "your plan ends soon"? The contract has no text for it | Step 7 | Yes, because nothing renews by itself |
 | `general.isPhoneCheckedAtSignUp` is on by default, but SMS is off | Step 2 | Ignore it until SMS is approved |
 | Staging server, alerts, visitor statistics with consent | Step 9 | Yes, before real candidates sign up |

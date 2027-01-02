@@ -6,12 +6,13 @@ export interface IdempotencyKeyDoc {
   _id: Id;
   key: string;
   candidateId: Id;
-  result: Record<string, unknown>;
+  /** What the first request with this key created. */
+  recordId: string;
   createdAt: Date;
 }
 
 const schema = new Schema<IdempotencyKeyDoc>(
-  { key: { type: String, required: true, maxlength: 120 }, candidateId: { type: ObjectId, required: true }, result: { type: Schema.Types.Mixed, required: true } },
+  { key: { type: String, required: true, maxlength: 120 }, candidateId: { type: ObjectId, required: true }, recordId: { type: String, required: true } },
   { timestamps: { createdAt: true, updatedAt: false }, collection: "idempotencyKeys" },
 );
 schema.index({ key: 1, candidateId: 1 }, { unique: true });

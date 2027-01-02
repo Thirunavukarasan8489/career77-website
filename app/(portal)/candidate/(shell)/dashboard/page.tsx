@@ -8,7 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MicIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/class-names";
-import { getGreeting, formatShortDate } from "@/lib/format";
+import { formatNumber, formatShortDate, getGreeting } from "@/lib/format";
 import { requirePage } from "@/modules/auth/session";
 import { getDashboard } from "@/modules/candidate/candidate-dashboard";
 import { candidatePath } from "@/lib/site";
@@ -43,9 +43,9 @@ export default async function DashboardPage() {
 
       <Card as="section" aria-labelledby="credits" className="flex flex-col rounded-hero p-7 lg:col-span-4">
         <h2 id="credits" className="text-[14px] leading-6 text-text-var">AI credits</h2>
-        <p className="display mt-1 text-[clamp(56px,6vw,86px)] leading-none">{d.credits}</p>
-        <p className="mt-3 text-[14px] leading-6 text-text-var">{d.plan.name} plan · {d.plan.ends ? "ends" : "renews"} {formatShortDate(d.plan.renews)}</p>
-        <ProgressBar value={d.plan.monthly ? (d.credits / Math.max(d.credits, d.plan.monthly)) * 100 : 0} label="Credits left" className="mt-[18px]" />
+        <p className="display mt-1 text-[clamp(56px,6vw,86px)] leading-none">{formatNumber(d.credits)}</p>
+        <p className="mt-3 text-[14px] leading-6 text-text-var">{d.plan.name} plan{d.plan.endsAt && ` · until ${formatShortDate(d.plan.endsAt)}`}</p>
+        <ProgressBar value={d.plan.includedCredits ? (d.credits / Math.max(d.credits, d.plan.includedCredits)) * 100 : 0} label="Credits left" className="mt-[18px]" />
         <div className="mt-3 lg:mt-auto lg:pt-6"><ButtonLink href={candidatePath("/billing")} variant="accent">Top up</ButtonLink></div>
       </Card>
 

@@ -8,25 +8,28 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { api, errorText } from "@/lib/api-client";
+import { formatNumber } from "@/lib/format";
 import { LEVELS } from "@/modules/candidate/candidate.schema";
 import { candidatePath } from "@/lib/site";
 
 type Mode = "text" | "voice";
+type SessionType = "full" | "hr";
 type Props = {
-  roles: string[]; role: string; level: string; mode: Mode; voice: "open" | "plan" | "soon";
-  costs: Record<Mode, number | null>; credits: number; aiConsent: boolean; resumeNumber: number | null;
+  roles: string[]; role: string; level: string; mode: Mode; isVoiceOpen: boolean;
+  /** The most an interview can cost. Null means that it isn't open. */
+  costs: Record<Mode, Record<SessionType, number | null>>; credits: number; aiConsent: boolean; resumeNumber: number | null;
 };
 
 export function StartInterview(p: Props) {
   const [role, setRole] = useState(p.role);
   const [level, setLevel] = useState(p.level);
   const [mode, setMode] = useState<Mode>(p.mode);
-  const [type, setType] = useState("full");
+  const [type, setType] = useState<SessionType>("full");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   // One key per attempt: pressing twice, or retrying after a lost reply, cannot start or charge for two interviews.
   const attempt = useRef<{ key: string; body: string } | null>(null);
-  const cost = p.costs[mode];
+  const cost = p.costs[mode][type];
   const short = cost !== null && p.credits < cost;
 
   async function start(e: FormEvent) {
@@ -52,16 +55,14 @@ export function StartInterview(p: Props) {
         <TextField id="role" label="Role" list="roles" maxLength={60} autoComplete="off" value={role} onChange={(e) => setRole(e.target.value)} placeholder="Frontend Developer" />
         <datalist id="roles">{p.roles.map((r) => <option key={r} value={r} />)}</datalist>
         <ChoiceChips name="level" legend="Level" options={LEVELS} value={level} onChange={setLevel} />
-        <ChoiceChips name="type" legend="Session" value={type} onChange={setType} options={[{ value: "full", label: "Full interview · 6 rounds · 30 min" }, { value: "hr", label: "HR practice · 2 rounds · 12 min" }]} />
-        <div>
-          <ChoiceChips name="mode" legend="How you answer" value={mode} onChange={(v) => setMode(v as Mode)} options={[{ value: "text", label: "Text" }, { value: "voice", label: p.voice === "soon" ? "Voice · coming soon" : p.voice === "plan" ? "Voice · Plus and Pro" : "Voice", disabled: p.voice !== "open" }]} />
-          {p.voice === "plan" && <p className="mt-2 text-[14px] text-text-var">Voice is part of Plus and Pro. <Link href={candidatePath("/billing")} className="font-semibold text-primary underline underline-offset-2">See plans</Link></p>}
-        </div>
+        <ChoiceChips name="type" legend="Session" value={type} onChange={(v) => setType(v as SessionType)} options={[{ value: "full", label: "Full interview · 6 rounds · 30 min" }, { value: "hr", label: "HR practice · 2 rounds · 12 min" }]} />
+        <ChoiceChips name="mode" legend="How you answer" value={mode} onChange={(v) => setMode(v as Mode)} options={[{ value: "text", label: "Text" }, { value: "voice", label: p.isVoiceOpen ? "Voice" : "Voice · coming soon", disabled: !p.isVoiceOpen }]} />
       </Card>
       <Card tone="ink" as="aside" className="rounded-hero p-7">
         <h2 className="title text-[23px]">Before you start</h2>
         <ul className="mt-4 grid gap-2.5 text-[15px] leading-6 text-on-ink-var">
-          <li>{cost === null ? "This tool isn’t open yet." : `Uses ${cost} credits. You have ${p.credits}.`}</li>
+          <li>{cost === null ? "Interviews aren’t open yet. Please check back soon." : `Uses up to ${cost} credits. You have ${formatNumber(p.credits)}.`}</li>
+          {cost !== null && <li>You pay only for the rounds you answer, and for the report.</li>}
           <li>{p.resumeNumber ? `Questions can use your resume (v${p.resumeNumber}).` : "Add a resume first if you want questions about your own work."}</li>
           <li>Credits come back if we can’t write your report, or if you leave before answering.</li>
           <li>Scores are learning indicators, not hiring predictions.</li>

@@ -58,6 +58,11 @@ export function getNextStep(s: State, now: Date): Step {
   return next ? { kind: "ask", round: next, followUp: false, difficulty: harder } : { kind: "finish", reason: "completed" };
 }
 
+/** Only rounds with an answer are paid. */
+export function countAnsweredRounds(turns: Turn[]): number {
+  return new Set(turns.filter((t) => t.answer !== undefined).map((t) => t.round)).size;
+}
+
 export function getOpenTurn(turns: Turn[]): Turn | undefined {
   const last = turns[turns.length - 1];
   return last && last.answer === undefined ? last : undefined;

@@ -20,17 +20,19 @@ import { createSession } from "@/modules/auth/session";
 import { CandidateConsent } from "@/modules/candidate/candidate-consent.model";
 import { Candidate, type CandidateStatus } from "@/modules/candidate/candidate.model";
 import { getConsents, recordConsent } from "@/modules/candidate/candidate-consent";
-import { getBalance, grant } from "@/modules/credit/credit.controller";
-import { CreditLedger } from "@/modules/credit/credit-ledger.model";
+import { CreditLedgerEntry } from "@/modules/credit/credit-ledger-entry.model";
 import { createInterview, findRunningInterview, getInterview } from "@/modules/interview/interview.controller";
-import { Plan } from "@/modules/subscription/plan.model";
 import { Subscription } from "@/modules/subscription/subscription.model";
-import { makeCandidate, withDatabase } from "./helpers";
+import { addTestData } from "@/scripts/test-data";
+import { expectEqualCredits, findAvailable, giveTestCredits, makeCandidate, withDatabase } from "./helpers";
 
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => undefined }));
 withDatabase();
-beforeAll(async () => void (await Plan.create({ code: "free", kind: "plan", name: "Free", pricePaise: 0, monthlyCredits: 100, active: true })));
-afterEach(() => void vi.restoreAllMocks());
+beforeAll(async () => void (await addTestData()));
+afterEach(async () => {
+  vi.restoreAllMocks();
+  await expectEqualCredits();
+});
 
 const signUp = (email: string, over: Partial<Challenge> = {}): Challenge => ({ channel: "email", value: email, mode: "signup", name: "Asha Rao", aiConsent: false, voiceConsent: false, ...over });
 async function verify(c: Challenge) {
@@ -72,8 +74,8 @@ describe("sign-up", () => {
       ["ai_processing", true, "sign_up", expect.stringMatching(/^\d{4}-\d\d-\d\d$/)],
       ["voice_recording", false, "sign_up", expect.any(String)],
     ]);
-    expect(await Subscription.countDocuments({ candidateId: c._id })).toBe(1);
-    expect(await getBalance(String(c._id))).toBe(100);
+    expect(await Subscription.countDocuments({ candidateId: c._id })).toBe(0);
+    expect(await findAvailable(String(c._id))).toBe(300);
   });
   it("makes one account with one set of free credits when two arrive at once", async () => {
     const all = await Promise.all([1, 2, 3].map(() => verify(signUp("twice@example.com"))));
@@ -81,20 +83,20 @@ describe("sign-up", () => {
     const found = await Candidate.find({ email: "twice@example.com" }).lean();
     expect(found).toHaveLength(1);
     const mine = { candidateId: found[0]!._id };
-    expect(await Subscription.countDocuments(mine)).toBe(1);
-    expect(await CreditLedger.countDocuments(mine)).toBe(1);
-    expect(await getBalance(String(found[0]!._id))).toBe(100);
+    expect(await Subscription.countDocuments(mine)).toBe(0);
+    expect(await CreditLedgerEntry.countDocuments(mine)).toBe(1);
+    expect(await findAvailable(String(found[0]!._id))).toBe(300);
     expect(await CandidateConsent.countDocuments(mine)).toBe(2);
   });
   it("leaves nothing behind when it stops in the middle, and works the next time", async () => {
-    const stop = vi.spyOn(Subscription, "create").mockRejectedValue(new Error("stopped") as never);
+    const stop = vi.spyOn(CreditLedgerEntry, "create").mockRejectedValue(new Error("stopped") as never);
     await expect(verify(signUp("middle@example.com"))).rejects.toThrow("stopped");
     expect(await Candidate.countDocuments({ email: "middle@example.com" })).toBe(0);
     stop.mockRestore();
     await verify(signUp("middle@example.com"));
     const c = await Candidate.findOne({ email: "middle@example.com" }).lean();
     expect(await CandidateConsent.countDocuments({ candidateId: c!._id })).toBe(2);
-    expect(await getBalance(String(c!._id))).toBe(100);
+    expect(await findAvailable(String(c!._id))).toBe(300);
   });
   it("can't change the name or the consents of an account that exists", async () => {
     const { id } = await makeCandidate({ email: "there@example.com" });
@@ -118,7 +120,7 @@ describe("an account that an admin added", () => {
     const { next, tokens } = await verify({ ...signUp("ravi@example.com"), mode: "login", name: undefined });
     expect(next).toBe("/candidate/onboarding");
     expect((await Candidate.findById(id).lean())?.isEmailVerified).toBe(true);
-    expect(await CreditLedger.countDocuments({ candidateId: id })).toBe(0);
+    expect(await CreditLedgerEntry.countDocuments({ candidateId: id })).toBe(0);
     expect(await CandidateConsent.countDocuments({ candidateId: id })).toBe(0);
     expect((await call(readMe, tokens.access, { method: "GET" })).data).toMatchObject({ name: "Ravi Iyer", accountType: "student" });
     // Without a token version in the document, "sign out everywhere" still ends the access token.
@@ -129,7 +131,7 @@ describe("an account that an admin added", () => {
     const id = await addByAdmin("ravi2@example.com");
     await verify(signUp("ravi2@example.com", { aiConsent: true }));
     expect(await getConsents(id)).toEqual({ ai: true, voice: false });
-    expect(await CreditLedger.countDocuments({ candidateId: id })).toBe(0);
+    expect(await CreditLedgerEntry.countDocuments({ candidateId: id })).toBe(0);
   });
 });
 
@@ -140,7 +142,7 @@ describe("status of the account", () => {
   it.each(["suspended", "deletion_requested"] as const)("%s while signed in: everything new is refused, and nothing changes", async (status) => {
     const { id, token } = await signedIn();
     await recordConsent(id, "ai_processing", true, "sign_up");
-    await grant({ candidateId: id, type: "purchase", amount: 100, reason: "test", sourceKey: `h:${id}` });
+    await giveTestCredits(id, 300);
     await setStatus(id, status);
     const tries = await Promise.all([
       call(readMe, token, { method: "GET" }), call(changeMe, token, { method: "PATCH", body: PROFILE }), call(onboard, token, { body: { ...PROFILE, ai: true, voice: true } }),
@@ -149,14 +151,14 @@ describe("status of the account", () => {
     ]);
     expect(tries.map((t) => [t.status, t.code])).toEqual(tries.map(() => [403, "ACCOUNT_ON_HOLD"]));
     expect((await Candidate.findById(id).lean())?.name).toBe("Test Person");
-    expect(await getBalance(id)).toBe(100);
+    expect(await findAvailable(id)).toBe(300);
     await setStatus(id, "active");
     expect((await call(readMe, token, { method: "GET" })).status).toBe(200);
   });
   it("suspended during an interview: it can be finished, and no other can be started", async () => {
     const { id, token } = await signedIn();
     await recordConsent(id, "ai_processing", true, "sign_up");
-    await grant({ candidateId: id, type: "purchase", amount: 100, reason: "test", sourceKey: `i:${id}` });
+    await giveTestCredits(id, 300);
     const { id: interviewId } = await createInterview(id, input, "hold-1");
     await setStatus(id, "suspended");
     expect(await findRunningInterview(id)).toBe(interviewId);
@@ -173,7 +175,7 @@ describe("status of the account", () => {
   it("suspended: still can't open someone else's interview", async () => {
     const a = await signedIn();
     await recordConsent(a.id, "ai_processing", true, "sign_up");
-    await grant({ candidateId: a.id, type: "purchase", amount: 100, reason: "test", sourceKey: `o:${a.id}` });
+    await giveTestCredits(a.id, 300);
     const { id: interviewId } = await createInterview(a.id, input, "hold-2");
     const b = await signedIn({ status: "suspended" });
     expect((await call(readInterview, b.token, { method: "GET", params: { id: interviewId } })).status).toBe(404);

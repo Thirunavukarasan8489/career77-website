@@ -7,31 +7,32 @@ import { env } from "@/config/env";
 import { formatRupees } from "@/lib/format";
 import { addJob } from "@/jobs/job-queue";
 import { recordActivity } from "@/modules/activity-log/activity-log.controller";
-import { postCredit } from "@/modules/credit/credit-ledger";
 import { notify } from "@/modules/notification/notification.controller";
 import { AppError, notFound } from "@/utils/errors";
 import { newId } from "@/utils/ids";
 import { logger } from "@/config/logger";
 import { getDownloadUrl } from "@/utils/storage";
-import { getPlan } from "@/modules/subscription/plans";
-import { activatePlan } from "@/modules/subscription/subscription.controller";
+import { findPlan } from "@/modules/subscription/subscription-plan.controller";
+import { FREE_PLAN_KEY } from "@/modules/subscription/subscription.types";
+import { startSubscription } from "@/modules/subscription/subscription.controller";
 import { createOrder, fetchOrder } from "./cashfree";
 import { candidatePath } from "@/lib/site";
 
 /** The price comes from the plan on the server. The browser only says which plan. */
-export async function startOrder(candidate: CandidateDoc, planCode: string, phone?: string) {
-  const plan = await getPlan(planCode);
-  if (!plan || plan.code === "free") throw notFound();
-  if (!plan.pricePaise || plan.monthlyCredits === null) throw new AppError(503, "PRICE_NOT_SET", "This plan isn't on sale yet. Please check back soon.");
+export async function startOrder(candidate: CandidateDoc, planKey: string, phone?: string) {
+  const plan = await findPlan(planKey);
+  if (!plan || plan.key === FREE_PLAN_KEY) throw notFound();
+  const amountPaise = plan.monthlyPriceInPaise;
+  if (!amountPaise) throw new AppError(503, "PRICE_NOT_SET", "This plan isn't on sale yet. Please check back soon.");
   const contact = candidate.phone ?? (phone ? `+91${phone.slice(-10)}` : undefined);
   if (!contact) throw new AppError(400, "PHONE_REQUIRED", "Add a mobile number for the payment.");
 
   const candidateId = String(candidate._id);
   const orderId = `c77_${Date.now().toString(36)}_${newId()}`;
-  await Payment.create({ candidateId, orderId, planCode: plan.code, planName: plan.name, kind: plan.kind, amountPaise: plan.pricePaise, credits: plan.monthlyCredits });
+  await Payment.create({ candidateId, orderId, planId: plan._id, planKey: plan.key, planName: plan.name, amountPaise, credits: plan.creditsPerMonth });
   try {
     const order = await createOrder({
-      orderId, amountPaise: plan.pricePaise, candidateId, phone: contact, email: candidate.email, name: candidate.name,
+      orderId, amountPaise, candidateId, phone: contact, email: candidate.email, name: candidate.name,
       returnUrl: `${env.SITE_URL}${candidatePath(`/billing/return?order=${orderId}`)}`,
       notifyUrl: `${env.SITE_URL}/api/webhooks/cashfree`,
     });
@@ -73,7 +74,7 @@ export async function listPayments(candidateId: string): Promise<PaymentView[]> 
  */
 async function markOrderPaid(orderId: string, paid: { amount: number; currency: string; gatewayPaymentId?: string }): Promise<boolean> {
   const done = await withTransaction(async (session) => {
-    const p = await Payment.findOne({ orderId }).session(session ?? null).lean<PaymentDoc>();
+    const p = await Payment.findOne({ orderId }).session(session).lean<PaymentDoc>();
     if (!p || p.status === "paid") return null;
     if (paid.currency !== "INR" || Math.round(paid.amount * 100) !== p.amountPaise) {
       logger.error({ orderId }, "paid amount does not match the order");
@@ -87,13 +88,7 @@ async function markOrderPaid(orderId: string, paid: { amount: number; currency: 
     );
     if (!res.modifiedCount) return null;
     const candidateId = String(p.candidateId);
-    if (p.kind === "plan") await activatePlan(candidateId, p.planCode, now, session);
-    if (p.credits > 0) {
-      await postCredit(
-        { candidateId, type: p.kind === "plan" ? "plan_allocation" : "purchase", amount: p.credits, reason: p.kind === "plan" ? `${p.planName} plan · monthly credits` : `${p.planName} top-up`, sourceKey: `pay:${orderId}` },
-        session,
-      );
-    }
+    await startSubscription({ candidateId, paymentOrderId: p._id, planId: p.planId, planKey: p.planKey, priceInPaise: p.amountPaise, creditsPerMonth: p.credits }, now, session);
     return { candidateId, planName: p.planName };
   });
   if (!done) return false;

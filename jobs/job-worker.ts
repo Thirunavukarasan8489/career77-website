@@ -16,7 +16,7 @@ let lastCleanUp = "";
 async function addCleanUp(): Promise<void> {
   const slot = new Date(Math.floor(Date.now() / CLEAN_UP_EVERY_MS) * CLEAN_UP_EVERY_MS).toISOString();
   if (slot === lastCleanUp) return;
-  await addJob("cleanUp", {}, `cleanUp:${slot}`);
+  await addJob("cleanUp", {}, { uniqueKey: `cleanUp:${slot}` });
   lastCleanUp = slot;
 }
 

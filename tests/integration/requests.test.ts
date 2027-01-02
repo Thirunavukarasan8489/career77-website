@@ -2,16 +2,15 @@ import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { POST as cashfreeWebhook } from "@/app/api/webhooks/cashfree/route";
-import content from "@/content/plans.json";
-import { CreditCost } from "@/modules/subscription/credit-cost.model";
+import { CreditCost } from "@/modules/credit/credit-cost.model";
 import { Notification } from "@/modules/notification/notification.model";
-import { Plan } from "@/modules/subscription/plan.model";
+import { SubscriptionPlan } from "@/modules/subscription/subscription-plan.model";
 import { ACCESS_COOKIE, CSRF_COOKIE } from "@/lib/cookies";
 import { createSession } from "@/modules/auth/session";
 import { markNotificationsRead } from "@/modules/notification/notification.actions";
 import { newCsrfToken } from "@/middleware/csrf";
 import { apiRoute } from "@/middleware/api-route";
-import { getPlans, getPublicPlans } from "@/modules/subscription/plans";
+import { listPlans, listPublicPlans } from "@/modules/subscription/subscription-plan.controller";
 import { makeCandidate, withDatabase } from "./helpers";
 
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -132,23 +131,48 @@ describe("database address", () => {
     expect(await use(before.replace(first, `${first}_new`))).toBe(`${first}_new`);
     expect(await use(before)).toBe(first);
   });
+
+  it("of the admin panel doesn't stop the website, but is never opened", async () => {
+    const before = process.env.MONGODB_URI ?? "";
+    try {
+      for (const uri of ["mongodb://127.0.0.1:27017/career77_dev", "mongodb://user:word@host-1:27017,host-2:27017/career77_prod?replicaSet=rs0"]) {
+        process.env.MONGODB_URI = uri;
+        vi.resetModules();
+        const [{ env }, { connectDatabase }] = await Promise.all([import("@/config/env"), import("@/config/database")]);
+        expect(env.SITE_URL).toBeTruthy();
+        const error = await connectDatabase().then(() => null, (err: Error) => err);
+        expect(error?.message).toContain("database of the admin panel");
+        expect(error?.message).not.toContain("word@");
+      }
+    } finally {
+      process.env.MONGODB_URI = before;
+      vi.resetModules();
+    }
+  });
 });
 
 describe("prices on the public page", () => {
-  it("fall back to the checked-in texts when the database holds records this app can't show", async () => {
-    // These are records of the admin panel, which this app reads only after step 3 of the guide.
-    await CreditCost.collection.insertOne({ actionKey: "resume_analysis", credits: 20, status: "draft" } as never);
-    await Plan.collection.insertOne({ key: "plus", name: "Plus", active: true } as never);
-    const { plans, costs } = await getPublicPlans();
-    expect(costs).toEqual(content.costs);
-    expect(plans.map((p) => p.code)).toEqual(["free", "plus", "pro"]);
-    expect((await getPlans()).map((p) => p.code)).toEqual(["free", "plus", "pro"]);
+  const plan = (key: string, over: object = {}) => ({ key, name: key, status: "active", creditsOnSignUp: 0, creditsPerMonth: 10, features: [], sortOrder: 0, ...over });
+
+  it("are left out while nothing is on sale", async () => {
+    await CreditCost.create({ actionKey: "resume_analysis", credits: 20, status: "draft" });
+    await SubscriptionPlan.create(plan("draft", { status: "draft", monthlyPriceInPaise: 49900 }) as never);
+    const { plans, costs } = await listPublicPlans();
+    expect(costs).toEqual([]);
+    expect(plans.map((p) => [p.name, p.monthlyPriceInPaise, p.creditsPerMonth])).toEqual([["Free", null, null], ["Plus", null, null], ["Pro", null, null]]);
+    expect(await listPlans()).toEqual([]);
   });
-  it("show a record with a missing list as an empty list", async () => {
-    await CreditCost.collection.insertOne({ key: "skill_gap", label: "Skill gap analysis", credits: 5 } as never);
-    await Plan.collection.insertOne({ code: "basic", kind: "plan", name: "Basic", active: true } as never);
-    const { plans, costs } = await getPublicPlans();
-    expect(costs).toEqual([{ key: "skill_gap", label: "Skill gap analysis", credits: 5, plans: [] }]);
-    expect(plans).toEqual([{ code: "basic", kind: "plan", name: "Basic", pricePaise: null, monthlyCredits: null, features: [], voice: false }]);
+  it("show any number of plans in the order of the admin panel", async () => {
+    await SubscriptionPlan.create([plan("e", { sortOrder: 5 }), plan("free", { sortOrder: 1 }), plan("c", { sortOrder: 3, yearlyPriceInPaise: 99900 }), plan("b", { sortOrder: 2, monthlyPriceInPaise: 9900 }), plan("d", { sortOrder: 4 })] as never);
+    await CreditCost.updateOne({ actionKey: "resume_analysis" }, { $set: { status: "active" } });
+    const { plans, costs } = await listPublicPlans();
+    expect(plans.map((p) => p.key)).toEqual(["free", "b", "c", "d", "e"]);
+    expect(plans[2]).toEqual({ key: "c", name: "c", monthlyPriceInPaise: null, yearlyPriceInPaise: 99900, creditsOnSignUp: 0, creditsPerMonth: 10, features: [] });
+    expect(costs).toEqual([{ tool: "Resume review", credits: "20" }]);
+  });
+  it("survive a row with missing fields", async () => {
+    await SubscriptionPlan.deleteMany({});
+    await SubscriptionPlan.collection.insertOne({ key: "basic", name: "Basic", status: "active" } as never);
+    expect((await listPublicPlans()).plans).toEqual([{ key: "basic", name: "Basic", monthlyPriceInPaise: null, yearlyPriceInPaise: null, creditsOnSignUp: 0, creditsPerMonth: 0, features: [] }]);
   });
 });

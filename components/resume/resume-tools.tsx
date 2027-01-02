@@ -14,7 +14,7 @@ import { candidatePath } from "@/lib/site";
 type Pdf = { status: "none" | "processing" | "ready" | "failed"; url?: string; message?: string | null };
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function ResumeTools({ versionId, versions, roles, formKey, maxMb, cost }: { versionId: string; versions: { id: string; number: number; label: string }[]; roles: string[]; formKey: string; maxMb: number; cost: number | null }) {
+export function ResumeTools({ versionId, versions, roles, formKey, maxMb, reviewCost, tailorCost }: { versionId: string; versions: { id: string; number: number; label: string }[]; roles: string[]; formKey: string; maxMb: number; reviewCost: number | null; tailorCost: number | null }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,9 +49,9 @@ export function ResumeTools({ versionId, versions, roles, formKey, maxMb, cost }
       </div>
       <div aria-live="polite">{error && <Notice kind="error">{error}</Notice>}</div>
       <Sheet open={open} onClose={() => setOpen(false)} title="New version">
-        <Tailor roles={roles} formKey={formKey} cost={cost} />
+        <Tailor roles={roles} formKey={formKey} cost={tailorCost} />
         <p className="eyebrow my-5 text-text-var">Or upload a new file</p>
-        <UploadResume maxMb={maxMb} cost={cost} />
+        <UploadResume maxMb={maxMb} cost={reviewCost} />
       </Sheet>
     </div>
   );
@@ -63,9 +63,9 @@ function Tailor({ roles, formKey, cost }: { roles: string[]; formKey: string; co
   return (
     <form action={action} noValidate>
       <input type="hidden" name="key" value={formKey} />
-      <TextField id="tailor-role" name="role" label="Tailor for a role" list="tailor-roles" placeholder="Frontend Developer" maxLength={60} autoComplete="off" error={error} hint={cost === null ? "Keeps your facts and reviews them for this role." : `Keeps your facts and reviews them for this role. Uses ${cost} credits.`} />
+      <TextField id="tailor-role" name="role" label="Tailor for a role" list="tailor-roles" placeholder="Frontend Developer" maxLength={60} autoComplete="off" error={error} hint={cost === null ? "This tool isn’t open yet. Please check back soon." : `Keeps your facts and reviews them for this role. Uses ${cost} credits.`} />
       <datalist id="tailor-roles">{roles.map((r) => <option key={r} value={r} />)}</datalist>
-      <Button type="submit" pending={pending} className="mt-4">{pending ? "Starting…" : "Make this version"}</Button>
+      <Button type="submit" pending={pending} disabled={cost === null} className="mt-4">{pending ? "Starting…" : "Make this version"}</Button>
     </form>
   );
 }

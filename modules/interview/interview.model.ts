@@ -31,7 +31,9 @@ export interface InterviewDoc {
   pausedMs: number;
   endedAt?: Date;
   turns: Turn[];
-  reservationId: string;
+  /** The prices at the start. A later change in the admin panel doesn't touch this interview. */
+  creditsPerRound: number;
+  creditsForReport: number;
   reportId?: Id;
   createdAt: Date;
 }
@@ -53,13 +55,13 @@ const schema = new Schema<InterviewDoc>(
     pausedMs: { type: Number, default: 0 },
     endedAt: Date,
     turns: [{ _id: false, id: String, round: String, followUp: Boolean, question: String, answer: String, askedAt: Date, answeredAt: Date, spoken: Boolean }],
-    reservationId: { type: String, required: true },
+    creditsPerRound: { type: Number, required: true },
+    creditsForReport: { type: Number, required: true },
     reportId: ObjectId,
   },
   { timestamps: true, collection: "interviews" },
 );
 schema.index({ candidateId: 1, createdAt: -1 });
 schema.index({ status: 1, startedAt: 1 });
-schema.index({ reservationId: 1 }, { unique: true });
 
 export const Interview = defineModel<InterviewDoc>("Interview", schema);

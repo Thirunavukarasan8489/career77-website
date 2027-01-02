@@ -1,15 +1,8 @@
 {
-  "$comment": "Fallback until plans exist in the database. Prices and credits are not decided yet (spec section 15), so they stay null here.",
+  "$comment": "Shown on the website only while the database has no plans or can't be reached. Prices and credits come from the admin panel, so they stay empty here.",
   "plans": [
-    { "code": "free", "kind": "plan", "name": "Free", "pricePaise": 0, "monthlyCredits": null, "features": ["Resume score and suggestions", "Text mock interviews", "Skill gap overview"], "voice": false, "order": 1 },
-    { "code": "plus", "kind": "plan", "name": "Plus", "pricePaise": null, "monthlyCredits": null, "features": ["Everything in Free", "Voice mock interviews", "Full reports and roadmap", "Role-tailored resumes"], "voice": true, "order": 2 },
-    { "code": "pro", "kind": "plan", "name": "Pro", "pricePaise": null, "monthlyCredits": null, "features": ["Everything in Plus", "More voice interview time", "Full training library", "Priority support"], "voice": true, "order": 3 }
-  ],
-  "costs": [
-    { "key": "resume_analysis", "label": "Resume analysis", "credits": null, "plans": ["Free", "Plus", "Pro"] },
-    { "key": "interview_text", "label": "Text mock interview + report", "credits": null, "plans": ["Free", "Plus", "Pro"] },
-    { "key": "interview_voice", "label": "Voice mock interview + report", "credits": null, "plans": ["Plus", "Pro"] },
-    { "key": "skill_gap", "label": "Skill gap analysis", "credits": null, "plans": ["Free", "Plus", "Pro"] },
-    { "key": "role_suggestions", "label": "Role suggestions", "credits": null, "plans": ["Free", "Plus", "Pro"] }
+    { "key": "free", "name": "Free", "monthlyPriceInPaise": null, "yearlyPriceInPaise": null, "creditsOnSignUp": null, "creditsPerMonth": null, "features": ["Resume score and suggestions", "Text mock interviews", "Skill gap overview"] },
+    { "key": "plus", "name": "Plus", "monthlyPriceInPaise": null, "yearlyPriceInPaise": null, "creditsOnSignUp": null, "creditsPerMonth": null, "features": ["Everything in Free", "Voice mock interviews", "Full reports and roadmap", "Role-tailored resumes"] },
+    { "key": "pro", "name": "Pro", "monthlyPriceInPaise": null, "yearlyPriceInPaise": null, "creditsOnSignUp": null, "creditsPerMonth": null, "features": ["Everything in Plus", "More voice interview time", "Full training library", "Priority support"] }
   ]
 }

@@ -9,13 +9,16 @@ Node 24 is the supported version (see `.nvmrc`).
 ```bash
 npm install
 cp .env.example .env.local     # works as it is for development
-npm run dev:db                 # only if no MongoDB runs here: a replica set on port 27018, see .env.example
+npm run dev:db                 # a MongoDB replica set on port 27018. Leave it open and use a second window
+npm run db:test-data           # once: invented plans, prices and costs
 npm run dev                    # http://localhost:3000
 ```
 
 If `dev:db` does not start after an update of `mongodb-memory-server`, its data in `.data/mongo` is from an older MongoDB. Delete that folder to start with an empty one.
 
-Production needs a MongoDB replica set, because credits and payments use transactions. A plain standalone `mongod` works in development, but a failure halfway through a credit change is then not rolled back.
+MongoDB must be a replica set, also on your computer, because credits and payments use transactions. Without one, signing up stops with an error. Set `MONGODB_URI=mongodb://127.0.0.1:27018/career77-website?replicaSet=rs0`.
+
+Without plans and costs in the database, new candidates get no free credits and the AI tools stay closed. Plans and costs are made in the admin panel. Until both apps share a database, `npm run db:test-data` adds invented ones. It runs only on an empty database on this computer.
 
 Services without a real value are replaced by a local stand-in. None of these exist in production:
 
@@ -38,7 +41,8 @@ Services without a real value are replaced by a local stand-in. None of these ex
 | `npm run test:e2e` | Browser tests on phone and desktop. Run `npm run build` first. Starts its own server and database |
 | `npm run build`, `npm start` | Production build of the web app |
 | `npm run build:worker`, `npm run worker` | Background worker for production. It reads its jobs from MongoDB |
-| `npm run db:indexes`, `npm run db:seed` | Create indexes, load plans and training content |
+| `npm run db:indexes`, `npm run db:seed` | Create indexes, load training content |
+| `npm run db:test-data` | Add invented plans, packs and costs to an empty local database |
 
 ## Where things are
 
@@ -48,7 +52,7 @@ Services without a real value are replaced by a local stand-in. None of these ex
 | `app/(portal)/candidate` | Candidate portal under `/candidate`. Write links to it with `candidatePath()` from `lib/site.ts` |
 | `app/api` | REST API (`/api/v1`), Cashfree webhook, health check |
 | `components` | Interface parts |
-| `content` | Plans, questions, roles, training, FAQ and legal text |
+| `content` | Questions, roles, training, FAQ and legal text |
 | `modules` | Business rules, one folder per area: controller, models, schema and longer rules |
 | `middleware` | Request wrapper, CSRF, rate limit, captcha |
 | `config` | Settings, database, logger |
@@ -63,7 +67,7 @@ Browser code may import only schemas, Server Actions and types from `modules`. A
 
 - Resume suggestions may only use facts from the candidate's own resume. Every suggestion goes through `findInventedFacts`.
 - The app decides the next interview question and calculates scores. The model only writes text.
-- Credits are reserved, then settled or returned. Every change has an idempotency key.
+- Credits change only through `modules/credit/credit-ledger.ts`, inside `withTransaction`. They are held before AI work starts, then used or returned.
 - A payment counts only after Cashfree's signed webhook or a server-side status check, never because of the browser redirect.
 - Query operators in server code go through `op()` from `config/database.ts`, because `sanitizeFilter` is on.
 - Never log resume text, tokens or codes.
@@ -74,8 +78,8 @@ Browser code may import only schemas, Server Actions and types from `modules`. A
 
 ## Going live
 
-The web app and the worker use the same `Dockerfile`. Production refuses to start unless every line marked `[prod]` in `.env.example` is set. Run `db:indexes` and `db:seed` before the first start.
+The web app and the worker use the same `Dockerfile`. Production refuses to start unless every line marked `[prod]` in `.env.example` is set. In development nothing is checked at the start. Run `db:indexes` and `db:seed` before the first start.
 
 The app's AWS user needs `s3:GetObject`, `s3:PutObject` and `s3:DeleteObject` on the files, and `s3:ListBucket` on the bucket. Without the last one an account can't be deleted. If the bucket keeps old versions, add a rule that removes them, because a deleted resume would otherwise stay there.
 
-Before launch, replace the placeholders in `content/`: plan prices and credit amounts, contact details, the grievance officer, and the draft legal text.
+Before launch, replace the placeholders in `content/`: contact details, the grievance officer, and the draft legal text.

@@ -35,16 +35,21 @@ export function getGreeting(now = new Date()): string {
   return "Good evening";
 }
 
-/** Prices are stored in paise. An unset price shows the same placeholder as the approved design. */
-export function formatRupees(paise: number | null | undefined): string {
-  if (paise === null || paise === undefined) return "[₹ price]";
+/** Such as 2027-01, for the month in India. */
+export function formatIndiaMonth(d: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { year: "numeric", month: "2-digit", timeZone: IST }).format(d).slice(0, 7);
+}
+
+/** Such as 1,500 or 1,24,000. */
+export function formatNumber(value: number): string {
+  return new Intl.NumberFormat("en-IN").format(value);
+}
+
+/** Prices are stored in paise. */
+export function formatRupees(paise: number): string {
   return new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: paise % 100 === 0 ? 0 : 2,
   }).format(paise / 100);
-}
-
-export function formatCredits(n: number | null | undefined): string {
-  return n === null || n === undefined ? "[credits]" : String(n);
 }

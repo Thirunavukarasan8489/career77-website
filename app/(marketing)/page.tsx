@@ -6,7 +6,7 @@ import { JsonLd } from "@/components/seo/json-ld";
 import { ButtonLink } from "@/components/ui/button";
 import { toneClass, type Tone } from "@/components/ui/card";
 import roles from "@/content/roles.json";
-import { getPublicPlans } from "@/modules/subscription/plans";
+import { listPublicPlans } from "@/modules/subscription/subscription-plan.controller";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/class-names";
 import { formatRupees } from "@/lib/format";
@@ -35,8 +35,8 @@ const tiles: { tone: Tone; eyebrow: string; title: string; body: string }[] = [
 ];
 
 export default async function HomePage() {
-  const { plans } = await getPublicPlans();
-  const plus = plans.find((p) => p.code === "plus");
+  const { plans } = await listPublicPlans();
+  const prices = plans.flatMap((p) => p.monthlyPriceInPaise || []);
 
   return (
     <>
@@ -144,7 +144,7 @@ export default async function HomePage() {
         <div className="grid items-end gap-x-10 gap-y-8 rounded-[40px] bg-panel px-9 py-9 text-on-panel lg:grid-cols-[1fr_300px] lg:p-20">
           <h2 className="display text-[clamp(42px,6.2vw,92px)] leading-[0.95]">Nervous is normal. Unprepared is optional.</h2>
           <div className="grid gap-2 lg:pb-0">
-            <p className="text-[17px] leading-[26px]">Start on the free plan. Plus and Pro from {formatRupees(plus?.pricePaise)} a month.</p>
+            <p className="text-[17px] leading-[26px]">Start on the free plan. {prices.length > 0 ? `Paid plans from ${formatRupees(Math.min(...prices))} a month.` : "You don’t need a card."}</p>
             <ButtonLink href="/login" size="xl" variant="on-panel" className="mt-1">Create free account</ButtonLink>
             <Link href="/pricing" className="inline-flex min-h-11 items-center justify-center font-semibold hover:underline">
               Compare plans <span aria-hidden="true" className="ml-1">→</span>

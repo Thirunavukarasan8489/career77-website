@@ -1,0 +1,18 @@
+{
+  "$comment": "Invented plans, packs and costs for trying the app on this computer and for the browser tests. They are never shown to real candidates.",
+  "plans": [
+    { "key": "free", "name": "Free", "status": "active", "creditsOnSignUp": 300, "creditsPerMonth": 0, "features": ["Resume score and analysis", "Text mock interview", "Skill gap snapshot"], "sortOrder": 0 },
+    { "key": "plus", "name": "Plus", "status": "active", "monthlyPriceInPaise": 49900, "creditsOnSignUp": 0, "creditsPerMonth": 600, "features": ["Everything in Free", "Resumes for each role", "Personal roadmap"], "sortOrder": 1 },
+    { "key": "pro", "name": "Pro", "status": "active", "monthlyPriceInPaise": 99900, "yearlyPriceInPaise": 999900, "creditsOnSignUp": 0, "creditsPerMonth": 1500, "features": ["Everything in Plus", "Detailed reports", "Priority support"], "sortOrder": 2 }
+  ],
+  "packs": [
+    { "code": "CP-100", "name": "100 credits", "status": "active", "credits": 100, "bonusCredits": 0, "priceInPaise": 7900, "isTaxIncluded": true, "badge": "none", "isListed": true },
+    { "code": "CP-500", "name": "500 credits", "status": "active", "credits": 500, "bonusCredits": 0, "priceInPaise": 29900, "isTaxIncluded": true, "badge": "most_popular", "isListed": true }
+  ],
+  "costs": [
+    { "actionKey": "resume_analysis", "credits": 10, "status": "active" },
+    { "actionKey": "resume_tailoring", "credits": 20, "status": "active" },
+    { "actionKey": "text_interview_round", "credits": 40, "status": "active" },
+    { "actionKey": "performance_report", "credits": 30, "status": "active" }
+  ]
+}

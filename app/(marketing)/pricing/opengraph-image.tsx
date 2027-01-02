@@ -5,5 +5,5 @@ export const size = ogSize;
 export const contentType = "image/png";
 
 export default function Image() {
-  return ogImage("Pay for practice. Not promises.", "Start free. Every plan includes monthly AI credits");
+  return ogImage("Pay for practice. Not promises.", "Start with free AI credits");
 }

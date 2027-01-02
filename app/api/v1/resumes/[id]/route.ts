@@ -6,5 +6,5 @@ export const GET = apiRoute({ auth: "required" }, ({ session, params }) => getRe
 
 /** The browser calls this once its upload to storage has finished. */
 export const POST = apiRoute({ auth: "required", body: z.strictObject({}), limit: { key: "ai", max: 6, windowSec: 60, by: "candidate" } }, ({ session, params }) =>
-  confirmUpload(session.candidateId, params.id ?? "", "first"),
+  confirmUpload(session.candidateId, params.id ?? ""),
 );

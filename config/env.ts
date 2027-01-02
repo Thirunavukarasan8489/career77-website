@@ -44,19 +44,13 @@ const secret = (min: number, dev: string) => {
 /** Required in production, simply absent in development and demo (the code then uses a local stand-in). */
 const service = <T extends z.ZodType>(schema: T) => (isProd ? schema : schema.optional());
 
-/**
- * Both apps use names such as `subscriptions` and `creditCosts` for different records. Until step 8 of the guide this app
- * must not open the admin's database: pages would break, and records of two kinds would be mixed.
- */
-const ADMIN_DATABASE = /^mongodb(?:\+srv)?:\/\/[^/]+\/career77_(?:dev|staging|prod)(?:\?|$)/;
-
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   SITE_URL: need(z.url(), "http://localhost:3000"),
 
   MONGODB_URI: need(
-    z.string().startsWith("mongodb").refine((uri) => !ADMIN_DATABASE.test(uri), { message: "is the database of the admin panel. Use this app's own one, such as career77-website" }),
-    "mongodb://127.0.0.1:27017/career77-website",
+    z.string().startsWith("mongodb"),
+    "mongodb://127.0.0.1:27018/career77-website?replicaSet=rs0",
   ),
 
   JWT_ACCESS_SECRET: secret(48, "development-only-access-secret-do-not-use-in-production"),
@@ -114,7 +108,7 @@ function load(): Env {
 
 let cached: Env | undefined;
 
-/** Called at server and worker start, so a bad configuration stops the process instead of a request. */
+/** Called at the start of the worker and of the production server, so a bad configuration stops the process instead of a request. */
 export function validateEnv(): Env {
   return (cached ??= load());
 }

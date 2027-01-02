@@ -59,6 +59,10 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
   expect(await download.failure()).toBeNull();
 
   await page.goto("/candidate/interviews/new");
+  await expect(page.getByText("Uses up to 270 credits. You have 290.")).toBeVisible();
+  await page.getByText("HR practice · 2 rounds · 12 min").click();
+  await expect(page.getByText("Uses up to 110 credits. You have 290.")).toBeVisible();
+  await page.getByText("Full interview · 6 rounds · 30 min").click();
   await shot(page, "interview-new", name);
   await page.getByRole("button", { name: "Start now" }).click();
   await page.waitForURL("**/candidate/interviews/*/live");
@@ -84,6 +88,11 @@ test("a candidate goes from sign-up to report", async ({ page, context }, info) 
     await shot(page, path.replace("/", "-"), name);
     await expectNoSideScroll(page);
     const links = await page.locator("a[href^='/']").evaluateAll((all) => all.map((a) => a.getAttribute("href") ?? ""));
+    if (path === "billing") {
+      await expect(page.getByText("Free credits for signing up")).toBeVisible();
+      await expect(page.getByText("−270")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Not on sale yet" })).toHaveCount(2); // no Cashfree keys here
+    }
     expect(links.filter((href) => !/^\/(candidate\/|api\/v1\/)/.test(href)), `links on ${path} that leave the portal`).toEqual([]);
   }
 
