@@ -63,9 +63,6 @@ const schema = z.object({
   S3_RESUME_BUCKET: service(z.string().min(3)),
   S3_ENDPOINT: z.url().optional(),
   SES_FROM: service(z.email()),
-  SMS_SENDER_ID: z.string().min(3).max(11).optional(),
-  SMS_DLT_ENTITY_ID: z.string().min(3).optional(),
-  SMS_DLT_TEMPLATE_ID: z.string().min(3).optional(),
   SUPPORT_INBOX: z.email().optional(),
 
   CASHFREE_APP_ID: service(z.string().min(5)),

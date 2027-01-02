@@ -37,7 +37,7 @@ test("closed doors", async ({ request }, info) => {
     expect(gate.headers().location, path).toContain(`/login?next=${encodeURIComponent(path)}`);
   }
   expect((await request.get("/api/v1/me")).status()).toBe(401);
-  expect((await request.post("/api/v1/auth/otp/send", { data: { mode: "login", identifier: "a@example.com" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
+  expect((await request.post("/api/v1/auth/otp/send", { data: { mode: "login", email: "a@example.com" }, headers: { origin: "https://evil.example" } })).status()).toBe(403);
   expect((await request.post("/api/webhooks/cashfree", { data: "{}" })).status()).toBe(401);
   const foreign = await request.get("/api/v1/me", { headers: { origin: "https://evil.example" } });
   expect(foreign.headers()["access-control-allow-origin"]).toBeUndefined();

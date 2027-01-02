@@ -3,18 +3,17 @@ import type { ClientSession } from "mongoose";
 import type { z } from "zod";
 import { isDuplicateKey, withTransaction } from "@/config/database";
 import { buildSearchWords, Candidate, type CandidateDoc } from "@/modules/candidate/candidate.model";
-import { clientEnv } from "@/lib/env.client";
 import { candidatePath, safeNext } from "@/lib/site";
 import { recordActivity } from "@/modules/activity-log/activity-log.controller";
 import { recordConsent } from "@/modules/candidate/candidate-consent";
-import { sendEmail, sendSms } from "@/utils/email";
-import { otpEmail, otpSms } from "@/modules/notification/message-templates";
+import { sendEmail } from "@/utils/email";
+import { otpEmail } from "@/modules/notification/message-templates";
 import { AppError } from "@/utils/errors";
 import { logger } from "@/config/logger";
 import { clientIp, visitorAddress } from "@/middleware/rate-limit";
 import { giveSignUpCredits } from "@/modules/credit/sign-up-credits";
 import { checkCode, clearCodeWait, createChallenge, getChallenge, isKnownDevice, createCode, limitCodes, makeDeviceMark, type Challenge } from "./otp";
-import { parseIdentifier, type sendOtpSchema } from "./auth.schema";
+import type { sendOtpSchema } from "./auth.schema";
 import { createSession, type Tokens } from "./session";
 import { verifyTurnstile } from "@/middleware/captcha";
 
@@ -23,11 +22,10 @@ async function deliver(id: string, c: Challenge, headers: Headers): Promise<void
   await limitCodes(c, address);
   const code = await createCode(id);
   try {
-    if (c.channel === "email") await sendEmail({ to: c.value, ...otpEmail(code) });
-    else await sendSms(c.value, otpSms(code));
+    await sendEmail({ to: c.email, ...otpEmail(code) });
   } catch (err) {
     await clearCodeWait(c, address);
-    logger.error({ err, channel: c.channel }, "otp delivery failed");
+    logger.error({ err }, "otp delivery failed");
     throw new AppError(502, "OTP_NOT_SENT", "We couldn't send the code. Please try again in a moment.");
   }
 }
@@ -35,19 +33,14 @@ async function deliver(id: string, c: Challenge, headers: Headers): Promise<void
 /** The outcome is the same whether or not an account exists, so this cannot be used to look people up. */
 export async function sendOtp(input: z.infer<typeof sendOtpSchema>, headers: Headers, deviceMark?: string): Promise<string> {
   await verifyTurnstile(input.turnstileToken, clientIp(headers));
-  const identifier = parseIdentifier(input.identifier);
-  if (!identifier) throw new AppError(400, "INVALID_INPUT", "Enter a valid email or 10-digit mobile number.");
-  if (identifier.channel === "sms" && clientEnv.NEXT_PUBLIC_SMS_LOGIN !== "on") {
-    throw new AppError(400, "SMS_OFF", "Mobile sign-in isn't available yet. Please use your email.");
-  }
   const challenge: Challenge = {
-    ...identifier,
+    email: input.email,
     mode: input.mode,
     name: input.mode === "signup" ? input.name : undefined,
     aiConsent: input.mode === "signup" && input.aiConsent,
     voiceConsent: input.mode === "signup" && input.voiceConsent,
     next: input.next ? safeNext(input.next) : undefined,
-    isKnownDevice: isKnownDevice(identifier.value, deviceMark),
+    isKnownDevice: isKnownDevice(input.email, deviceMark),
   };
   const id = await createChallenge(challenge);
   await deliver(id, challenge, headers);
@@ -67,15 +60,14 @@ export async function verifyOtp(challengeId: string | undefined, code: string, d
 
   const candidate = await findOrCreate(c);
   const tokens = await createSession(candidate, device);
-  await recordActivity("auth.login", String(candidate._id), { channel: c.channel });
-  return { tokens, next: candidate.onboardedAt ? safeNext(c.next) : candidatePath("/onboarding"), deviceMark: makeDeviceMark(c.value) };
+  await recordActivity("auth.login", String(candidate._id));
+  return { tokens, next: candidate.onboardedAt ? safeNext(c.next) : candidatePath("/onboarding"), deviceMark: makeDeviceMark(c.email) };
 }
 
 async function findOrCreate(c: Challenge): Promise<CandidateDoc> {
-  const find = () => Candidate.findOne(c.channel === "email" ? { email: c.value } : { phone: c.value }).lean<CandidateDoc>();
+  const find = () => Candidate.findOne({ email: c.email }).lean<CandidateDoc>();
   const existing = await find();
-  if (existing) return existing.isEmailVerified || c.channel !== "email" ? existing : confirmEmail(existing, c);
-  if (c.channel !== "email") throw new AppError(400, "EMAIL_REQUIRED", "Please sign up with your email first.");
+  if (existing) return existing.isEmailVerified ? existing : confirmEmail(existing, c);
   try {
     return await createCandidate(c);
   } catch (err) {
@@ -97,7 +89,7 @@ async function createCandidate(c: Challenge): Promise<CandidateDoc> {
   const name = c.name ?? "Candidate";
   const created = await withTransaction(async (session) => {
     const [doc] = await Candidate.create(
-      [{ name, email: c.value, isEmailVerified: true, searchWords: buildSearchWords(name, c.value), accountType: "professional", lastActiveAt: new Date() }],
+      [{ name, email: c.email, isEmailVerified: true, searchWords: buildSearchWords(name, c.email), accountType: "professional", lastActiveAt: new Date() }],
       { session },
     );
     if (!doc) throw new Error("account not created");
@@ -105,7 +97,7 @@ async function createCandidate(c: Challenge): Promise<CandidateDoc> {
     await giveSignUpCredits(doc, session);
     return doc.toObject<CandidateDoc>();
   });
-  await recordActivity("auth.signup", String(created._id), { channel: c.channel });
+  await recordActivity("auth.signup", String(created._id));
   return created;
 }
 

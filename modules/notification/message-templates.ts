@@ -14,8 +14,6 @@ export function otpEmail(code: string) {
   };
 }
 
-export const otpSms = (code: string) => `${code} is your Career77 verification code. It works for 5 minutes. Never share it with anyone.`;
-
 export function reportReadyEmail(name: string, role: string, url: string) {
   return {
     subject: "Your interview report is ready",

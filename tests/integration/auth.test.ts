@@ -8,7 +8,7 @@ import { readRefreshToken, signAccessToken, verifyAccessToken } from "@/modules/
 import { code, makeCandidate, withDatabase } from "./helpers";
 
 withDatabase();
-const challenge = (value: string): Challenge => ({ channel: "email", value, mode: "login", aiConsent: false, voiceConsent: false });
+const challenge = (email: string): Challenge => ({ email, mode: "login", aiConsent: false, voiceConsent: false });
 
 describe("one-time codes", () => {
   it("works once", async () => {

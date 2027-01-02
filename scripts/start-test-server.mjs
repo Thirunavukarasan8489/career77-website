@@ -19,7 +19,7 @@ await connection.collection("subscriptionPlans").insertMany(testData.plans);
 await connection.collection("creditPacks").insertMany(testData.packs);
 await connection.collection("creditCosts").insertMany(testData.costs);
 await mongoose.disconnect();
-const services = ["ANTHROPIC_API_KEY", "S3_RESUME_BUCKET", "SES_FROM", "SMS_SENDER_ID", "TURNSTILE_SECRET", "CASHFREE_APP_ID", "CASHFREE_SECRET"];
+const services = ["ANTHROPIC_API_KEY", "S3_RESUME_BUCKET", "SES_FROM", "TURNSTILE_SECRET", "CASHFREE_APP_ID", "CASHFREE_SECRET"];
 const app = spawn(process.execPath, ["server.js"], {
   cwd: root,
   stdio: "inherit",

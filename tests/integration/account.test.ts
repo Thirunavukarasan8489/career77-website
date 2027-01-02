@@ -34,7 +34,7 @@ afterEach(async () => {
   await expectEqualCredits();
 });
 
-const signUp = (email: string, over: Partial<Challenge> = {}): Challenge => ({ channel: "email", value: email, mode: "signup", name: "Asha Rao", aiConsent: false, voiceConsent: false, ...over });
+const signUp = (email: string, over: Partial<Challenge> = {}): Challenge => ({ email, mode: "signup", name: "Asha Rao", aiConsent: false, voiceConsent: false, ...over });
 async function verify(c: Challenge) {
   const id = await createChallenge(c);
   return verifyOtp(id, await createCode(id), "test");

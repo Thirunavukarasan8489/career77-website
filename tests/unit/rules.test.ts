@@ -4,7 +4,7 @@ import type { Turn } from "@/modules/interview/interview.model";
 import type { ResumeContent } from "@/modules/resume/resume-version.model";
 import { safeNext } from "@/lib/site";
 import { appearsIn, findInventedFacts } from "@/modules/ai/check-facts";
-import { parseIdentifier } from "@/modules/auth/auth.schema";
+import { sendOtpSchema } from "@/modules/auth/auth.schema";
 import { isValidCsrfToken, newCsrfToken } from "@/middleware/csrf";
 import { clientIp } from "@/middleware/rate-limit";
 import { isVagueAnswer, getNextStep, INTERVIEW_TYPES, getTimeLeftMs } from "@/modules/interview/interview-rules";
@@ -125,10 +125,10 @@ B.E. Computer Science · PSG College of Technology · 2023`;
 });
 
 describe("requests", () => {
-  it("reads emails and Indian mobile numbers", () => {
-    expect(parseIdentifier(" A@Example.com ")).toEqual({ channel: "email", value: "a@example.com" });
-    expect(parseIdentifier("098765 43210")).toEqual({ channel: "sms", value: "+919876543210" });
-    expect(parseIdentifier("12345")).toBeNull();
+  it("signs in with an email only, always in small letters", () => {
+    const read = (email: string) => sendOtpSchema.safeParse({ mode: "login", email });
+    expect(read(" A@Example.com ").data?.email).toBe("a@example.com");
+    for (const wrong of ["", "098765 43210", "a@b", `${"a".repeat(250)}@example.com`]) expect(read(wrong).success, wrong).toBe(false);
   });
   it("only accepts CSRF tokens it signed", () => {
     const t = newCsrfToken();

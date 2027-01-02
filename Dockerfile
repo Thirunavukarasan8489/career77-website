@@ -8,7 +8,6 @@ COPY . .
 # NEXT_PUBLIC_* values are written into the browser files, so they are set at build time.
 ARG NEXT_PUBLIC_SITE_URL
 ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY
-ARG NEXT_PUBLIC_SMS_LOGIN
 RUN npm run build && npm run build:worker && mkdir -p public
 
 FROM node:24-alpine

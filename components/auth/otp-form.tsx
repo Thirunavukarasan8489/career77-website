@@ -9,7 +9,7 @@ import { api, errorText } from "@/lib/api-client";
 const LENGTH = 6;
 const blank = () => Array.from({ length: LENGTH }, () => "");
 
-export function OtpForm({ to, backHref, channel }: { to: string; backHref: string; channel: "email" | "sms" }) {
+export function OtpForm({ to, backHref }: { to: string; backHref: string }) {
   const [digits, setDigits] = useState<string[]>(blank);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
@@ -85,7 +85,7 @@ export function OtpForm({ to, backHref, channel }: { to: string; backHref: strin
     <form onSubmit={(e: FormEvent) => { e.preventDefault(); void verify(code); }} noValidate>
       <p className="text-[16px] leading-6 text-text-var">
         Code sent to <strong className="font-semibold text-text">{to}</strong> ·{" "}
-        <Link href={backHref} className="font-semibold text-primary underline-offset-2 hover:underline">{channel === "sms" ? "Edit number or email" : "Edit email"}</Link>
+        <Link href={backHref} className="font-semibold text-primary underline-offset-2 hover:underline">Edit email</Link>
       </p>
       <fieldset className="mt-5" aria-describedby={error ? "otp-error" : undefined}>
         <legend className="mb-2.5 px-0.5 text-[14px] font-semibold leading-5 text-text-soft">6-digit code</legend>

@@ -6,14 +6,12 @@ import { useRef, useState } from "react";
 import { Notice } from "@/components/ui/notice";
 import { Button } from "@/components/ui/button";
 import { TextField, Toggle } from "@/components/ui/field";
-import { clientEnv } from "@/lib/env.client";
 import { useApiForm } from "@/lib/use-api-form";
 import { cn } from "@/lib/class-names";
 import { sendOtpSchema } from "@/modules/auth/auth.schema";
 import { AI_CONSENT_HINT, VOICE_CONSENT_HINT } from "./consent-hints";
 import { Turnstile } from "./turnstile";
 
-const sms = clientEnv.NEXT_PUBLIC_SMS_LOGIN === "on";
 type Mode = "signup" | "login";
 
 export function AuthForm() {
@@ -28,7 +26,7 @@ export function AuthForm() {
     read: (fd) => ({
       mode,
       name: mode === "signup" ? String(fd.get("name") ?? "") : undefined,
-      identifier: String(fd.get("identifier") ?? ""),
+      email: String(fd.get("email") ?? ""),
       aiConsent: fd.get("ai") === "on",
       voiceConsent: fd.get("voice") === "on",
       next: params.get("next") ?? undefined,
@@ -72,17 +70,17 @@ export function AuthForm() {
       <form id="auth-panel" role="tabpanel" aria-labelledby={`tab-${mode}`} {...form.handlers} noValidate className="mt-[22px] grid gap-[22px]">
         {mode === "signup" && <TextField id="name" name="name" label="Full name" placeholder="Your name" autoComplete="name" maxLength={80} error={form.fields.name?.[0]} />}
         <TextField
-          id="identifier"
-          name="identifier"
-          label={sms ? "Mobile number or email" : "Email"}
-          placeholder={sms ? "+91 98xxx xxx10" : "you@example.com"}
-          type={sms ? "text" : "email"}
-          inputMode={sms ? "text" : "email"}
-          autoComplete={sms ? "username" : "email"}
+          id="email"
+          name="email"
+          label="Email"
+          placeholder="you@example.com"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
           maxLength={254}
-          error={form.fields.identifier?.[0]}
+          error={form.fields.email?.[0]}
         />
         {mode === "signup" && (
           <div className="grid gap-2.5 rounded-input border-[1.5px] border-outline px-4 py-4">

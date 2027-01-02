@@ -170,7 +170,7 @@ Server Actions become Route Handlers in the step that changes their area: candid
 - Check `status` on every request, where the session is loaded. `suspended` sees a page with the support contact. A running interview may finish.
 - An admin can add a candidate. When this person signs in for the first time, use that account, confirm the email and ask for consent. Don't give the sign-up credits again.
 - Update `lastActiveAt`, at most once an hour.
-- Keep `NEXT_PUBLIC_SMS_LOGIN` off. An account needs an email, and SMS codes need a separate estimate.
+- Sign-in works by email only. SMS sign-in was never switched on and is removed. SMS codes need a separate estimate.
 - The account, its consents and its free credits are saved in one transaction.
 - "AI processing" is off until the candidate turns it on, at sign-up, in onboarding or in Settings. Resume reviews and interviews need it.
 - The page for a suspended account is `/candidate/on-hold`. It also shows when `status` is `deletion_requested`.

@@ -50,7 +50,7 @@ describe(".env.example", () => {
   it("starts development as it is, without switching on an outside service", async () => {
     const env = await start({ ...sample, NODE_ENV: "development" });
     expect(env.MONGODB_URI).toContain("127.0.0.1");
-    for (const name of ["TURNSTILE_SECRET", "S3_RESUME_BUCKET", "S3_ENDPOINT", "SES_FROM", "SUPPORT_INBOX", "SMS_SENDER_ID", "CASHFREE_APP_ID", "CASHFREE_SECRET", "ANTHROPIC_API_KEY"] as const) expect(env[name], name).toBeUndefined();
+    for (const name of ["TURNSTILE_SECRET", "S3_RESUME_BUCKET", "S3_ENDPOINT", "SES_FROM", "SUPPORT_INBOX", "CASHFREE_APP_ID", "CASHFREE_SECRET", "ANTHROPIC_API_KEY"] as const) expect(env[name], name).toBeUndefined();
   });
   it("does not start production, because samples are not secrets", async () => {
     await expect(start({ ...sample, NODE_ENV: "production" })).rejects.toThrow(/JWT_ACCESS_SECRET[\s\S]*CASHFREE_SECRET[\s\S]*ANTHROPIC_API_KEY/);

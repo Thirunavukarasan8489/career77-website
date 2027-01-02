@@ -5,7 +5,7 @@ import { connection } from "next/server";
 import { authCard, AuthTitle } from "@/components/auth/auth-title";
 import { OtpForm } from "@/components/auth/otp-form";
 import { CHALLENGE_COOKIE } from "@/lib/cookies";
-import { getChallenge, maskContact } from "@/modules/auth/otp";
+import { getChallenge, maskEmail } from "@/modules/auth/otp";
 
 export const metadata: Metadata = { title: "Enter your code" };
 export const instant = false;
@@ -16,9 +16,9 @@ export default async function VerifyPage() {
   if (!challenge) redirect("/login");
   return (
     <>
-      <AuthTitle mark={challenge.channel === "sms" ? "phone." : "email."}>Check your</AuthTitle>
+      <AuthTitle mark="email.">Check your</AuthTitle>
       <div className={authCard}>
-        <OtpForm to={maskContact(challenge)} backHref={challenge.mode === "login" ? "/login?tab=login" : "/login"} channel={challenge.channel} />
+        <OtpForm to={maskEmail(challenge.email)} backHref={challenge.mode === "login" ? "/login?tab=login" : "/login"} />
       </div>
     </>
   );

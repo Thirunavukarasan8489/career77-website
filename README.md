@@ -24,13 +24,11 @@ Services without a real value are replaced by a local stand-in. None of these ex
 
 | Service | Stand-in |
 |---|---|
-| Email and SMS | Written to `.data/outbox/`. Your sign-in code is in `email-latest.txt` |
+| Email | Written to `.data/outbox/`. Your sign-in code is in `email-latest.txt` |
 | S3 | Files in `.data/storage/` |
 | Worker | Jobs run straight after the request. Production needs `npm run worker` |
 | Claude | Fixed sample rules. Pages show a "sample" notice |
 | Cashfree | Payments are switched off until sandbox keys are set |
-
-`docker compose up -d` starts real MongoDB and S3 (localstack) instead.
 
 ## Commands
 
